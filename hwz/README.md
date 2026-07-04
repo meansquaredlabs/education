@@ -1,6 +1,3 @@
-# education
-Repository with course and seminar content
-
 ## Seminar: Vom Datenchaos zur intelligenten Nutzung
 
 Wie Sie Ihre Unternehmensdaten für KI bereit machen — HWZ Academy, 4 Stunden, max. 16 Teilnehmende.
