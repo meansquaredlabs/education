@@ -1,0 +1,235 @@
+# Curriculum: Seminar AI Data Readiness HWZ
+
+Didaktisches Konzept für das eintägige öffentliche Seminar. Durchführungssprache ist **Deutsch**; alle Seminarunterlagen (Folien, Sprechernotizen, Handouts, Konzeptdokumente) sind deutsch. Die Namen der 6 Cs und Snowflake-Produktnamen bleiben englisch.
+
+**Massgebliche Quelle für den Tag:** [HWZ-Seminarseite](https://fh-hwz.ch/de/weiterbildung/seminar/seminar-ai-data-readiness-hwz)  
+**Didaktik:** Jeder Hauptblock beginnt mit Folien / Theorie, gefolgt von einer Demo der Dozierenden. Die Praxisübungen der Teilnehmenden sind in **zwei Labs à 45 Min.** gebündelt: Lab 1 nach den Blöcken 1–2 (Daten AI-ready machen + Semantic View), Lab 2 nach Block 3 (Agent bauen und evaluieren).  
+**Roter Faden: ACME GmbH** (Folien, Sprechernotizen und Lab). Ein Vertriebsteam fragt den Assistenten: *Warum bricht der Umsatz mit **Turbo X** ein, und darf ich der **Müller Bau AG** 12 % Kulanz geben?* Drei Objekte: Bestellungen (`AMT`, `CUST_NO`, `DT`), Kundenbewertungen (Freitext) und die **Richtlinie Rabatte & Retouren** (2026 gültig, 2023 veraltet, beide noch aktiv).  
+**Geschichten in den Daten:** Turbo X hat seit 3 Monaten ein Qualitätsproblem (negative Bewertungen 10 % → 60 %, Umsatz Ost −30 %). Müller Bau AG steht vor der Bereinigung auf Rang 3, danach auf Rang 1. Die Richtlinie 2026 erlaubt 10 % ohne Freigabe, darüber nur mit Freigabe der Verkaufsleitung; die veraltete 2023er-Version sagt 15 %. Die Datenmängel verfälschen genau diese Antworten. Eine Snowflake-Datenbank, ein Schema; keine zweite Geschichte führen.
+
+Zielgruppe: Projektleitende, Innovationsverantwortliche, IT-affine Führungskräfte, datenaffine Fachanwender. KI-Grundlagen vorausgesetzt; **keine Programmierung**. Snowflake ist das Praxisbeispiel, nicht die Definition von «AI-ready».
+
+---
+
+## Lernziele (Ende des Tages)
+
+Die Teilnehmenden können:
+
+1. den Datenlebenszyklus für KI steuern: sammeln, prozessieren, katalogisieren, überwachen, versionieren, analysieren.
+2. erklären, warum eine governte Cloud-Datenplattform das Fundament für Enterprise-KI ist (Rohdaten → semantische Schicht).
+3. Daten mit den **6 Cs** auf der **richtigen Schicht** (Rohdaten / semantische Schicht) beurteilen und strukturierte von unstrukturierten Prüfungen unterscheiden.
+4. mit natürlicher Sprache (Coding Agent) eine Pipeline bauen, Daten mit Business-Semantik anreichern und einen BI-/Daten-Agenten aufsetzen – ohne Code zu schreiben.
+5. den Zusammenhang zwischen Datenqualität / Semantik und Agentenleistung erkennen: AI-ready Data ist die direkte Grundlage für nutzbare Assistenten.
+6. **einen verschachtelten Blueprint** mitnehmen, den sie im Arbeitsalltag anwenden können (mit oder ohne Snowflake).
+
+---
+
+## Verschachtelter Blueprint zum Mitnehmen (einmal eingeführt, den ganzen Tag genutzt)
+
+Keine drei konkurrierenden Modelle präsentieren. Auf jeder Folie, die ein Framework braucht, diesen Stack verwenden:
+
+| Ebene des Blueprints | Welche Frage sie beantwortet | Quelle |
+| --- | --- | --- |
+| **Zwei Schichten** | Wo liegen die Daten und ihre Bedeutung? Rohdaten → semantische Schicht darüber | Entwurfsdeck; `framework.md` |
+| **6 Cs + Prüfungen pro Schicht** | Wie sieht «AI-ready» aus – nur dort, wo die Prüfung gilt; strukturiert und unstrukturiert unterscheiden sich | [Snowflake-Labs/ai-ready-data](https://github.com/Snowflake-Labs/ai-ready-data); `framework.md` |
+| **Kriterien für Datensätze / Publisher** | Ist dieser *Quelldatensatz* geeignet, um ihn für KI zu veröffentlichen oder einzukaufen? | [Majithia et al., AI Magazine](https://doi.org/10.1002/aaai.70054) |
+| **Snowflake-Overlay (optional)** | Wie *messen* wir hier die Agent-Readiness? Consumption-ready Tables + Semantic Views + [AI Readiness Score](https://www.snowflake.com/en/blog/engineering/ai-readiness-score-data-framework0/) | Snowflake |
+
+---
+
+## Tagesübersicht (09:00–17:00, Stundenraster)
+
+Jeder Slot dauert eine Stunde. Kurze Pausen liegen an den Stundenwechseln bzw. im Puffer der Labs. Das Lab-Setup führen die Teilnehmenden **vor dem Seminar** aus (Einladung mit Trial-Anleitung, «Run All», letzte Zeile «OK»); um 09:00 wird nur noch der Status geprüft.
+
+| Zeit | Block | Format |
+| --- | --- | --- |
+| 09:00–10:00 | **1. Daten bereit für KI** | Eröffnung + Setup-Statuscheck (10 Min.), Folien / Theorie |
+| 10:00–11:00 | **2. Moderne Datenplattform in Aktion** | Folien / Theorie + Demo Coding Agent / Pipeline / Semantic View |
+| 11:00–12:00 | **Lab 1 – Daten AI-ready machen** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
+| 12:00–13:00 | Mittag | Aufholen: Checkpoint vor Lab 2 |
+| 13:00–14:00 | **3. Von AI-ready Data zum KI-Agenten** | Folien / Theorie + Demo inkl. Evaluationen |
+| 14:00–15:00 | **Lab 2 – Agent bauen und evaluieren** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
+| 15:00–16:00 | **4. Q&A + Blueprint** | Blueprint, Transfer, integrierte Lernkontrolle (15 Min.) |
+| 16:00–17:00 | Feedback + offene Fragen | Feedback, eigene Use Cases, wie weiter; AI Readiness Score als optionaler «zu Hause»-Tipp; Puffer |
+
+Dieselbe Situation über die Blöcke 1–3, damit der Nachmittag eine Fortsetzung ist und kein neuer Fall. Die Frage zu Turbo X und Müller Bau ist der Auftrag; Bestellungen, Bewertungen und Richtlinie sind die Objekte.
+
+---
+
+## Eröffnung (09:00–09:10, Teil von Block 1)
+
+- Mit der ACME-Frage beginnen: Warum bricht Turbo X ein, und darf Müller Bau AG 12 % Kulanz bekommen?
+- Warum dieses Seminar: Modelle sind austauschbar; **Daten + Kontext** sind der Wettbewerbsvorteil. Der Agent, der antwortet, ist nur so gut wie Bestellungen, Bewertungen und Richtlinie – auf der richtigen Schicht.
+- Versprechen des Tages: mit einem Blueprint und einem funktionierenden Agenten nach Hause gehen, der auf Daten läuft, die *ihr selbst* AI-readier gemacht habt.
+- Organisatorisches: Durchführung auf Deutsch, kein Programmieren, Snowflake als Lab, ACME GmbH als durchgehendes Beispiel.
+- Die vier HWZ-Blöcke, die zwei Labs und das Stundenraster vorstellen.
+- **Setup-Statuscheck:** Wer hat die letzte Zeile «OK»? Bei «FEHLER: …» helfen die Dozierenden bis Lab 1.
+
+---
+
+## Block 1 – Daten bereit für KI (Lebenszyklus & Governance)
+
+**HWZ-Absicht:** Sammeln, Katalogisieren, Prozessieren und Analysieren als geschäftskritischer Erfolgsfaktor.
+
+### Theorie / Folien (09:10–10:00)
+
+Konzeptionell bleiben. Produkt-UI nur zur Illustration.
+
+1. **Warum Agenten scheitern** – nicht wegen schwacher Modelle, sondern wegen fehlender gemeinsamer Wahrheit, lückenhaftem Kontext und selbstsicher falschen Antworten.
+2. **Was Enterprise-KI braucht** – Rohdaten *und* Kontext; strukturiert (Text-to-SQL) vs. unstrukturiert (RAG); ein Agent, der beides nutzen kann.
+3. **Zwei Datenschichten** – Rohdaten (Tabellen, Dateien, Freitext, wie sie aus den Quellen kommen) → semantische Schicht darüber (Schlüssel, Beziehungen, Geschäftsbedeutung, Metriken, KPI-Regeln). Details für den Unterricht: `framework.md` §1.
+4. **Lebenszyklus auf einer Plattform** – organisieren → speichern → abfragen → bearbeiten (versionieren) → entfernen; verbinden / transformieren / DataOps. HWZ-Verben zuordnen: sammeln, prozessieren, katalogisieren, überwachen, versionieren, analysieren.
+5. **Medallion + Governance** – Raw / Transformed / Curated (oder Bronze / Silver / Gold) mit Katalog, RBAC und Maskierung als Querschnitt. Menschen *und* Agenten sind Konsumenten; Agenten erben dieselben Kontrollen.
+6. **Die 6 Cs als Prüfungen, pro Schicht angewendet** – Clean, Contextual, Consumable, Current, Correlated, Compliant. Nicht jede Prüfung gehört auf jede Schicht (leer = n. a.). Zentrale Lehrmatrix: `framework.md` §3. Betonen: Clean heisst «gut genug für den Workload», nicht perfekt. Kontextuelle Bedeutung muss zur Inferenzzeit *bei* den Daten liegen. Compliant umfasst KI-spezifische Risiken (Embeddings, Zweckbindung, EU AI Act).
+7. **Strukturiert vs. unstrukturiert** – dieselben 6 Cs, andere Nachweise. Strukturiert (Text-to-SQL) ist vor allem Modellierung (Schlüssel, Semantic Views). Unstrukturiert (RAG) ergänzt Parsen → Chunken → Embedden → Abrufen → Evaluieren. Keine Vektorindex-Prüfungen auf Faktentabellen und keine Fremdschlüssel-Prüfungen auf Embeddings. Folie: `framework.md` §4.
+8. **Datensatz-Perspektive (Wiley)** – wer einen Datensatz *veröffentlicht oder einkauft*, hat zusätzliche Pflichten: Qualität, Bias, Evaluationsdatensätze, Dokumentation. Unter Clean + Compliant einordnen; kein zweites Framework starten.
+9. **Wie wir heute messen** – Scorecard Schicht × 6 C (herstellerneutral); Snowflake-Score (CR-Tables + Semantic Views) als **strukturiertes** Lab-Overlay für die Blöcke 2–3 – er deckt RAG nicht ab.
+
+**Diskussion (5 Min., noch im Theorieteil):** «Dateneigenschaften / Probleme nach Typ» aus dem Entwurfsdeck – strukturiert vs. unstrukturiert, was für KI bricht. Die Tabelle aus §4 als Tafelbild nutzen.
+
+**Folienzuordnung:** `slides/HWZ_Seminar_AI_Data_Readiness.pptx`. Pro Block Theorie, dann Trennfolie Demo/Lab. Prüfungen sitzen **auf einer Schicht** und sind nach strukturiert/unstrukturiert getrennt.
+
+**Praxis zu Block 1:** Die Diagnose (6-C-Prüfungen, Scorecard) ist der erste Teil von **Lab 1** (11:00). Im Block selbst gibt es keine separate Übung.
+
+---
+
+## Block 2 – Moderne Datenplattform in Aktion
+
+**HWZ-Absicht:** Mit natürlicher Sprache + Coding Agent (Cortex Code) Pipelines entwickeln, Business-Semantik ergänzen und einen BI-Agenten erstellen.
+
+### Theorie / Folien (10:00–10:25)
+
+Kurz halten. Die 6 Cs sind bekannt; in diesem Block geht es darum, «wie eine Plattform sie umsetzt».
+
+1. **Was eine moderne Datenplattform bieten muss** – eine governte Engine für alle Datentypen; Pipelines, die beobachtbar und versioniert sind; Katalog; Semantik neben den Daten.
+2. **Consumption-ready Tables** – für Analysten gedacht, schnell, aktuell, tatsächlich genutzt. Der Grossteil der analytischen Abfragen sollte hier landen, nicht auf Raw-/Pipeline-Tabellen. Entspricht Clean + Consumable + Current.
+3. **Semantic Views als semantischer Vertrag für KI** – Primärschlüssel, Beziehungen, Metriken, Beschreibungen, verifizierte Beispielfragen. Entspricht Contextual. Qualitätssignale aus dem AI Readiness Score (ohne den Nachmittag in einen Produktworkshop zu verwandeln).
+4. **Coding Agent in natürlicher Sprache** – Cortex Code / Skills als Weg, wie Nicht-Entwickler Pipelines und Semantik spezifizieren. Skills kodieren wiederholbare «mach das AI-ready»-Workflows (Scan / Assess / Remediate).
+5. **Heutiger Bauweg** – Pipeline (kuratierte `V_FACT_ORDERS`, `REVIEWS_CLEAN`) → Semantic View (`SV_ACME_SALES`) → Agent. Dieselbe ACME-Frage wie in Block 1.
+
+### Demo der Dozierenden (10:25–11:00, ca. 30 Min. + 5 Min. Puffer)
+
+1. In natürlicher Sprache eine **Pipeline** in eine kuratierte / consumption-ready Tabelle `V_FACT_ORDERS` bauen (Duplikate, Typisierung, Nachlieferung, ID-Mapping).
+2. Eine **Semantic View** erstellen oder anreichern: `SV_ACME_SALES` mit Metrik **Umsatz**, Synonymen und verifizierter Frage *«Umsatz Turbo X nach Region, letzte 3 Monate?»*.
+3. Eine erste Antwort im Stil von **BI / Cortex Analyst** zeigen, *vor* der Bereinigung Müller Bau auf Rang 3 zeigt und `AMT` falsch deutet, *danach* Rang 1 und eine brauchbare Antwort.
+
+---
+
+## Lab 1 – Daten AI-ready machen (11:00–12:00)
+
+Praxis zu den Blöcken 1 und 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Kein SQL: Der Coding Agent baut die Kernobjekte, alles andere kommt aus vorbereiteten Zellen. Jeder Schritt endet mit einer Prüfzelle; bei «FEHLER» die Aufholen-Zelle ausführen. Nach `framework.md` §5 vorgehen (diagnostizieren, dann AI-ready machen).
+
+| Schritt | Min. | Wer baut | Inhalt |
+| --- | --- | --- | --- |
+| 1a Rohe Chunks | 3 | vorbereitet | Dokumente parsen → rohe Chunks (vor den Prüfungen) |
+| 1b 6-C-Prüfungen | 10 | Coding Agent / Aufholen | Scorecard Schicht × 6 C, strukturiert und unstrukturiert; jede rote Zelle mit «warum wichtig». Leer = n. a., nicht «durchgefallen» |
+| 1c-1 Transaktionen | 6 | **Coding Agent** | Kuratierte Faktentabelle: Duplikate, Typisierung, Nachlieferung, ID-Mapping |
+| 1c-2 Freitext | 5 | **Coding Agent** | Bereinigter Freitext: Duplikate, PII-Redaktion, Sentiment, Sprache |
+| 1c-3 Governance + Chunks | 3 | vorbereitet | Kommentare, Tags, Maskierung, Rechte, Chunks mit Metadaten |
+| 1d Prüfungen erneut | 4 | vorbereitet | Vorher/nachher pro C (behoben oder bewusst akzeptiert) |
+| 1e Semantic View | 12 | **Coding Agent** | Beziehungen, Metriken, Synonyme, verifizierte Fragen + Testfrage |
+| Lernkontrolle | 2 | – | |
+
+**Debrief (10 Min.):** Der Engpass ist meist die semantische Schicht bei der Tabelle und die Chunk-Metadaten beim Dokument – ausser der Raum hat einen schlimmeren Fehler in den Rohdaten gefunden.
+
+**Lernkontrolle:** Die Teilnehmenden können die Schicht einer Lücke benennen, eine anwendbare Prüfung wählen und sagen, ob es ein Tabellen- oder ein Dokument-/RAG-Problem ist. Sie haben Contextual + Consumable verbessert und können die zwei Snowflake-Hebel benennen (CR-Table + Semantic View).
+
+**Mittag (12:00–13:00):** Wer nicht fertig wurde, führt den Checkpoint vor Lab 2 aus (Semantic View bereit).
+
+---
+
+## Block 3 – Von AI-ready Data zum KI-Agenten
+
+**HWZ-Absicht:** Business-Insights generieren und Workflows in natürlicher Sprache automatisieren; Ausblick auf ein daten- und KI-getriebenes Unternehmen. Die Teilnehmenden bauen **ihren eigenen Agenten auf der Plattform aus Block 2**.
+
+### Theorie / Folien (13:00–13:30)
+
+1. **Ein Agent auf einem Fundament, nicht anstelle eines Fundaments** – Tools: Semantic Views, Suche (unstrukturiert), eigene Tools; Instruktionen; der Agent kann nie mehr als die Berechtigungen des Users.
+2. **Zugriff** – bestehendes RBAC; Oberflächen (Snowflake Intelligence / Snowsight); Identität. Die Governance aus Block 1 gilt weiterhin.
+3. **Beobachten und iterieren** – Traces, Feedback, Evaluationen («Agent GPA»: Korrektheit, Tool-Wahl). Ein Eval-Set mit erwarteten Werten ist der Massstab, nicht das Bauchgefühl. Verbindung zu Correlated (warum hat er das geantwortet?).
+4. **Von Q&A zum Workflow** – eine verlässliche Erkenntnis ist der erste Schritt; eine governte Aktion (Alert, Ticket, Refresh) der zweite. Das Automatisierungsbeispiel klein und umkehrbar halten.
+
+### Demo der Dozierenden (13:30–14:00, ca. 25 Min. + 5 Min. Puffer)
+
+- Den Agenten **`ACME_ASSISTENT`** auf `SV_ACME_SALES` und einem Search Service über Richtlinie + Bewertungen konfigurieren.
+- Die übergreifende Frage stellen: *Warum bricht Turbo X ein, und darf Müller Bau AG 12 % Kulanz bekommen?* Quellenangaben / SQL zeigen; die Antwort muss die Richtlinie 2026 zitieren, nicht 2023.
+- Ein kleiner, umkehrbarer Workflow (Antwort zu Turbo X an die Produktverantwortlichen posten oder als Wochenbericht planen).
+- Eine **Evaluation** laufen lassen: Eval-Set mit erwarteten Werten, eine Frage scheitert strukturell (fehlende Metrik), nach dem Ergänzen der Metrik erneut laufen lassen.
+
+---
+
+## Lab 2 – Agent bauen und evaluieren (14:00–15:00)
+
+Praxis zu Block 3. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Die Teilnehmenden bauen **ihren** Agenten auf der Semantic View aus Lab 1.
+
+| Schritt | Min. | Inhalt |
+| --- | --- | --- |
+| 2a Suche | 6 | Search Service über Chunks + bereinigten Freitext |
+| 2b Agent | 8 | Semantic View + Suche anbinden; Instruktionen auf Deutsch, Quellen zitieren, Regeln nur aus der Policy |
+| 2c Test in Snowflake CoWork | 8 | 3 Fragen stellen, Trace ansehen |
+| 2d Evaluation + Fix | 18 | Eval-Set mit 8 Fragen (mind. 5 abweichend von den verifizierten Fragen); eine Frage scheitert an einer fehlenden Metrik → Metrik in der Semantic View ergänzen → erneut laufen lassen. Ziel: mind. 6/8 → 8/8 |
+| 2e Aufräumen | 5 | Suche + Agent löschen, Warehouse suspendieren, Notebook schliessen |
+
+**Lernkontrolle:** ein funktionierender, evaluierter Agent auf *ihren* AI-readieren Daten, plus ein Satz dazu, was sie im eigenen Unternehmen als Nächstes verbessern würden (welches C).
+
+---
+
+## Block 4 – Q&A + Blueprint (15:00–16:00)
+
+- Den verschachtelten Blueprint (eine Folie, ein Handout) an derselben ACME-Frage wiederholen.
+- Transfer: Wie sieht das Pendant im eigenen Unternehmen aus?
+- **Integrierte Lernkontrolle (15 Min.)** über den ganzen Tag (Schichten, 6 Cs, strukturiert vs. unstrukturiert, Evaluation).
+- Typische Fragen: «Brauchen wir Snowflake?» → nein; ihr braucht Schichten + 6 Cs; Snowflake war das Lab. Ausserdem: «Wo fangen wir bei Legacy an?», «Wem gehört die Semantik?», «Was ist mit unstrukturierten Daten / RAG?»
+
+## Feedback + offene Fragen (16:00–17:00)
+
+- Feedback zum Seminar.
+- Eigene Use Cases der Teilnehmenden, offene Fragen, wie weiter.
+- Auf den CAS AI Innovation HWZ und die Inhouse-Durchführung hinweisen.
+- Abschluss: Nächste Woche die 6-C-Scorecard auf das *eigene* Pendant zu ACME (eine Tabelle, ein Freitext, eine Richtlinie) anwenden. Optional «zu Hause, am nächsten Tag»: den **AI Readiness Score** (`/ai-readiness-score`) auf dem Lab-Account laufen lassen.
+- Puffer für Nachzügler aus den Labs.
+
+---
+
+## Was wir bewusst nicht behandeln
+
+- SQL, Python oder dbt von Grund auf schreiben.
+- Vollständiges ML-Training / Feature-Store-Engineering (die Workload-Profile erwähnen, nicht durchführen).
+- RAG im Produktivbetrieb in der Tiefe (der unstrukturierte Loop ist konzeptionell + optionale Anbindung einer Suche).
+- ACCOUNT_USAGE-Interna des Scoring-Skills über die Idee des Scores hinaus.
+
+---
+
+## Zu erstellende Unterlagen (abgeleitet aus diesem Curriculum)
+
+| Unterlage | Sprache | Hinweise |
+| --- | --- | --- |
+| Foliensatz, auf die vier Blöcke zugeschnitten | DE | `slides/HWZ_Seminar_AI_Data_Readiness.pptx` (Quelle: `slides/build_deck.py`), inkl. deutscher Sprechernotizen. Englischer Snowflake-Entwurf als `slides/HWZ_Seminar_Dezember.pdf` (nur Referenz) |
+| Interaktive HTML-Version desselben Foliensatzes | DE | `slides/HWZ_Seminar_AI_Data_Readiness.html` — zum Präsentieren im Browser, mit interaktiven Folien (Blueprint, Schichten, Prüfungen, RAG-Loop, Scorecard, Vorher/Nachher, Lernkontrollen). Text manuell mit dem PPT synchron halten |
+| 6-C-Scorecard (1–2 Seiten) | DE | Zum Mitnehmen; Ampeln **pro Schicht** + Spalten strukturiert vs. unstrukturiert; leer = n. a. |
+| Blueprint-Onepager | DE | Schichten + 6 Cs + Datensatzkriterien + optionales Snowflake-Overlay; abgeleitet aus `framework.md` |
+| Interaktive Framework-Seite | DE | `framework.html` – Schichten anklicken, 6 Cs filtern, strukturiert vs. unstrukturiert |
+| Lab-Anleitung Blöcke 2–3 | DE | Klickpfad / Prompts; kein Code nötig |
+| Demo-Skript der Dozierenden | DE | Zeitlich getaktet; inkl. «Vorher-/Nachher»-Fragen |
+| Lab-Account + ACME-Umgebung | – | `lab/ACME_Setup.sql`, vor dem Seminar ausgeführt; eine DB, ein Schema; unaufgeräumter Startzustand mit Mängeln in allen 6 Cs |
+
+Wiley-Paper: Publisher-Kriterien nur aus dem Volltext (PDF oder DOI) in den Onepager übernehmen, nicht aus dem Abstract.
+
+---
+
+## Co-Teaching
+
+Die Seminarleitung ist geteilt (Benjamin Saladin, bi concepts; Pascal Baur, Snowflake). Eine naheliegende Aufteilung, sofern nichts anderes vereinbart wird:
+
+- **Theorie Block 1** – gemeinsam; Governance / Organisation vs. Plattformschichten.
+- **Blöcke 2–3 + Demos** – unter Snowflake-Leitung; bi concepts zu Business-Semantik und dazu, «wie gut aussieht» für die Fragen an den Agenten.
+- **Lab 1 + Lab 2** – beide im Raum; eine Person moderiert, die andere hilft bei Account-Problemen.
+- **Block 4 + Feedback** – gemeinsam.
+
+---
+
+## Erfolgskriterien für eine Durchführung
+
+- Alle Teilnehmenden haben die 6-C-Scorecard ausgefüllt (Lab-Daten; idealerweise auch eine Notiz zu den eigenen Daten).
+- Alle Teilnehmenden mit funktionierendem Lab-Account haben ein semantisches Modell und einen Agenten erstellt, der mindestens zwei beabsichtigte Fragen beantwortet.
+- Die Abschlussfolie zeigt **denselben** Blueprint wie am Morgen, nun illustriert durch das, was sie gebaut haben – kein neues Framework.

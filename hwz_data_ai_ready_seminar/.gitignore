@@ -1,0 +1,28 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Office lock / temp files
+~$*
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets / local config
+.env
+*.p8
+*.pem
+connections.toml
+
+# Local agent plans (not seminar content)
+.snowflake/
+
+# Discarded experiments and backups
+trash/
