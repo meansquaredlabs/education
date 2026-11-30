@@ -1,11 +1,17 @@
 -- =====================================================================
 -- ACME GmbH · HWZ-Seminar «AI Data Readiness» · Setup pro Trial-Account
 -- =====================================================================
--- Ausführen: in Snowsight ein neues SQL-Worksheet öffnen, alles einfügen,
--- «Run All». Dauer ca. 2 Minuten. Kann wiederholt werden (setzt alles zurück).
--- Die letzte Zeile meldet OK oder FEHLER.
+-- Ausführen (Schritt für Schritt im README.md):
+--   1. Seminar-Code herunterladen und in ein eigenes GitHub-Repo pushen
+--   2. Snowflake-Trial-Account anlegen (Enterprise, AWS, Europe Zürich oder Frankfurt)
+--   3. Unten ACME_REPO_URL auf euer Repo setzen, dann in einem SQL-Worksheet «Run All»
+--      Dauer ca. 2 Minuten. Kann wiederholt werden (setzt alles zurück).
+--      Die letzte Zeile meldet OK oder FEHLER.
+--   4. Projects » Workspaces » From Git repository: Workspace aus eurem Repo
+--      anlegen (API Integration ACME_GIT_INTEGRATION) und dort die Notebooks öffnen.
 --
 -- Was entsteht (alles in ACME_AI_READY.LAB, Warehouse ACME_LAB_WH XS):
+--   Git:            API Integration ACME_GIT_INTEGRATION, Git Repository ACME_LAB_REPO
 --   strukturiert:   RAW_ORDERS, RAW_ORDERS_DELTA, RAW_CUSTOMERS, RAW_PRODUCTS, CUSTOMER_ID_MAP
 --   unstrukturiert: RAW_REVIEWS, zwei Richtlinien-PDFs im Stage DOCS,
 --                   DOC_PARSED_AI_CACHE (gelesen) und RAW_CHUNKS (naiv zerlegt)
@@ -14,8 +20,14 @@
 --   Prozedur ACME_CHECKPOINT('PHASE_1'..'PHASE_4' | 'VOR_LAB2') für alle, die aufholen müssen
 -- =====================================================================
 
--- Öffentliches Git-Repo mit PDFs, Notebooks und Skills (vor dem Seminar setzen)
-SET ACME_REPO_URL = 'https://github.com/meansquaredlabs/education';
+-- >>> HIER ANPASSEN: euer GitHub-Repo mit dem Seminar-Code <<<
+SET ACME_REPO_URL = 'https://github.com/<euer-github-name>/hwz_data_ai_ready_seminar';
+-- Unterordner im Repo, falls der Seminar-Code nicht im Hauptordner liegt (sonst leer lassen)
+SET ACME_REPO_DIR = '';
+-- Privates Repo? Dann GitHub-Name und Personal Access Token eintragen (Rechte: Contents read).
+-- Öffentliches Repo: beide leer lassen.
+SET ACME_GITHUB_USER = '';
+SET ACME_GITHUB_TOKEN = '';
 
 USE ROLE ACCOUNTADMIN;
 ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION';
@@ -28,6 +40,28 @@ CREATE OR REPLACE DATABASE ACME_AI_READY COMMENT = 'HWZ-Seminar AI Data Readines
 CREATE SCHEMA ACME_AI_READY.LAB;
 DROP SCHEMA IF EXISTS ACME_AI_READY.PUBLIC;
 USE SCHEMA ACME_AI_READY.LAB;
+
+-- ---------------------------------------------------------------------
+-- Git-Anbindung: Snowflake liest euer GitHub-Repo (PDFs, Notebooks, Skills).
+-- Dieselbe Integration und dasselbe Secret nutzt ihr für den Workspace (Schritt 4).
+-- ---------------------------------------------------------------------
+SET SQL_SECRET = IFF($ACME_GITHUB_TOKEN = '', 'SELECT ''öffentliches Repo – kein Secret nötig''',
+  'CREATE OR REPLACE SECRET ACME_AI_READY.LAB.ACME_GIT_SECRET TYPE = PASSWORD USERNAME = ''' || $ACME_GITHUB_USER
+  || ''' PASSWORD = ''' || $ACME_GITHUB_TOKEN || ''' COMMENT = ''GitHub-Token für das Seminar-Repo''');
+EXECUTE IMMEDIATE $SQL_SECRET;
+CREATE OR REPLACE API INTEGRATION ACME_GIT_INTEGRATION
+  API_PROVIDER = GIT_HTTPS_API
+  API_ALLOWED_PREFIXES = ('https://github.com/')
+  ALLOWED_AUTHENTICATION_SECRETS = all
+  ENABLED = TRUE
+  COMMENT = 'HWZ-Seminar: Zugriff auf das GitHub-Repo mit dem Seminar-Code';
+SET SQL_REPO = 'CREATE OR REPLACE GIT REPOSITORY ACME_AI_READY.LAB.ACME_LAB_REPO API_INTEGRATION = ACME_GIT_INTEGRATION ORIGIN = ''' || $ACME_REPO_URL || ''''
+  || IFF($ACME_GITHUB_TOKEN = '', '', ' GIT_CREDENTIALS = ACME_AI_READY.LAB.ACME_GIT_SECRET')
+  || ' COMMENT = ''Seminar-Repo: PDFs, Notebooks, Skills''';
+EXECUTE IMMEDIATE $SQL_REPO;
+SET ACME_GITHUB_TOKEN = '';   -- Token nicht in der Session stehen lassen
+ALTER GIT REPOSITORY ACME_LAB_REPO FETCH;
+SET ACME_REPO_PATH = '@ACME_AI_READY.LAB.ACME_LAB_REPO/branches/main/' || IFF($ACME_REPO_DIR = '', '', $ACME_REPO_DIR || '/');
 
 -- Rollen: ACME_ANALYST sieht maskierte Daten, ACME_PII sieht Klartext
 CREATE ROLE IF NOT EXISTS ACME_ANALYST;
@@ -218,10 +252,8 @@ INSERT INTO RAW_REVIEWS SELECT ID + 200, CUST_NO, PROD_ID, RDATE, STARS, TXT FRO
 CREATE STAGE DOCS DIRECTORY = (ENABLE = TRUE) ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
   COMMENT = 'Richtlinien der ACME GmbH (PDF)';
 
-CREATE OR REPLACE API INTEGRATION ACME_GIT_INTEGRATION
-  API_PROVIDER = GIT_HTTPS_API API_ALLOWED_PREFIXES = ('https://github.com/') ENABLED = TRUE;
-CREATE GIT REPOSITORY ACME_LAB_REPO API_INTEGRATION = ACME_GIT_INTEGRATION ORIGIN = $ACME_REPO_URL;
-COPY FILES INTO @DOCS FROM @ACME_LAB_REPO/branches/main/hwz/lab/docs/ PATTERN = '.*[.]pdf';
+SET SQL_COPY = 'COPY FILES INTO @ACME_AI_READY.LAB.DOCS FROM ' || $ACME_REPO_PATH || 'lab/docs/ PATTERN = ''.*[.]pdf''';
+EXECUTE IMMEDIATE $SQL_COPY;
 ALTER STAGE DOCS REFRESH;
 
 CREATE TABLE DOC_PARSED_AI_CACHE COMMENT = 'Einmal gelesene PDF-Seiten (AI_PARSE_DOCUMENT), damit niemand doppelt bezahlt' AS
@@ -540,7 +572,8 @@ $$;
 SELECT IFF(
   (SELECT COUNT(*) FROM RAW_ORDERS) > 4000 AND (SELECT COUNT(*) FROM RAW_ORDERS_DELTA) > 100
   AND (SELECT COUNT(*) FROM RAW_REVIEWS) = 208 AND (SELECT COUNT(DISTINCT FILE_NAME) FROM DOC_PARSED_AI_CACHE) = 2
-  AND (SELECT COUNT(*) FROM RAW_CHUNKS) > 4 AND (SELECT COUNT(*) FROM ACME_EVAL_SET) = 8,
+  AND (SELECT COUNT(*) FROM RAW_CHUNKS) > 4 AND (SELECT COUNT(*) FROM ACME_EVAL_SET) = 8
+  AND (SELECT COUNT(*) FROM DIRECTORY(@DOCS)) = 2,
   'OK – ACME_AI_READY.LAB ist bereit für Lab 1',
   'FEHLER – bitte Setup erneut ausführen und die erste Fehlermeldung prüfen') AS SETUP_STATUS,
   (SELECT COUNT(*) FROM RAW_ORDERS) AS BESTELLUNGEN, (SELECT COUNT(*) FROM RAW_REVIEWS) AS BEWERTUNGEN,
