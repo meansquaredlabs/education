@@ -105,11 +105,11 @@ Kurz halten. Die 6 Cs sind bekannt; in diesem Block geht es darum, «wie eine Pl
 2. **Consumption-ready Tables** – für Analysten gedacht, schnell, aktuell, tatsächlich genutzt. Der Grossteil der analytischen Abfragen sollte hier landen, nicht auf Raw-/Pipeline-Tabellen. Entspricht Clean + Consumable + Current.
 3. **Semantic Views als semantischer Vertrag für KI** – Primärschlüssel, Beziehungen, Metriken, Beschreibungen, verifizierte Beispielfragen. Entspricht Contextual. Qualitätssignale aus dem AI Readiness Score (ohne den Nachmittag in einen Produktworkshop zu verwandeln).
 4. **Coding Agent in natürlicher Sprache** – Cortex Code / Skills als Weg, wie Nicht-Entwickler Pipelines und Semantik spezifizieren. Skills kodieren wiederholbare «mach das AI-ready»-Workflows (Scan / Assess / Remediate).
-5. **Heutiger Bauweg** – Pipeline (kuratierte `V_FACT_ORDERS`, `REVIEWS_CLEAN`) → Semantic View (`SV_ACME_SALES`) → Agent. Dieselbe ACME-Frage wie in Block 1.
+5. **Heutiger Bauweg** – Pipeline (Gold-Tabelle `GOLD_ORDERS` als Dynamic Table, `REVIEWS_CLEAN`) → Semantic View (`SV_ACME_SALES`) → Agent. Dieselbe ACME-Frage wie in Block 1.
 
 ### Demo der Dozierenden (10:25–11:00, ca. 30 Min. + 5 Min. Puffer)
 
-1. In natürlicher Sprache eine **Pipeline** in eine kuratierte / consumption-ready Tabelle `V_FACT_ORDERS` bauen (Duplikate, Typisierung, Nachlieferung, ID-Mapping).
+1. In natürlicher Sprache eine **Pipeline** in eine kuratierte / consumption-ready Gold-Tabelle `GOLD_ORDERS` (Dynamic Table) bauen (Duplikate, Typisierung, Nachlieferung, ID-Mapping, Kunde und Produkt angereichert, ohne Personendaten).
 2. Eine **Semantic View** erstellen oder anreichern: `SV_ACME_SALES` mit Metrik **Umsatz**, Synonymen und verifizierter Frage *«Umsatz Turbo X nach Region, letzte 3 Monate?»*.
 3. Eine erste Antwort im Stil von **BI / Cortex Analyst** zeigen, *vor* der Bereinigung Müller Bau auf Rang 3 zeigt und `AMT` falsch deutet, *danach* Rang 1 und eine brauchbare Antwort.
 

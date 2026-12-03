@@ -15,7 +15,7 @@ All user-facing output is **German (Swiss, `ss`, address «ihr»)**. Keep the C 
 Ask only what is not already given:
 - database + schema (lab default: `ACME_AI_READY.LAB`)
 - structured objects (profile `agents`) and unstructured objects (profile `rag`). Lab default: structured `RAW_ORDERS`, `RAW_CUSTOMERS`, `RAW_PRODUCTS`; unstructured `RAW_REVIEWS`, `RAW_CHUNKS`.
-- phase: `vorher` (raw objects) or `nachher` (data products: `V_FACT_ORDERS`, `V_DIM_CUSTOMER`, `V_DIM_PRODUCT`, `REVIEWS_CLEAN`, `POLICY_CHUNKS`)
+- phase: `vorher` (raw objects) or `nachher` (data products: `GOLD_ORDERS`, `REVIEWS_CLEAN`, `POLICY_CHUNKS`)
 - which C: `alle` (default) or `restliche` (the user says «nur die restlichen C», «was noch fehlt»). For `restliche`, find the Cs already checked in this phase and skip them:
   ```sql
   SELECT DISTINCT C FROM {db}.{schema}.AI_READY_RESULTS WHERE PHASE = '{phase}';
@@ -37,7 +37,7 @@ For each C still to run (all six, or only the remaining ones), in this order, re
 | 5 | Correlated | `ai-ready-correlated` |
 | 6 | Compliant | `ai-ready-compliant` |
 
-Skill files: `.snowflake/cortex/skills/<skill>/SKILL.md` (Snowsight workspace) or `.cortex/skills/<skill>/SKILL.md` (local project).
+Skill files: `.snowflake/cortex/skills/<skill>/SKILL.md` (Snowsight workspace, uploaded via «Upload Skill Folder(s)») or `.cortex/skills/<skill>/SKILL.md` (local project). Source folder in the seminar download: `skills/`.
 - Each factor writes its rows to `AI_READY_RESULTS` (schema in the factor skills' **Conventions**), with the shared `RUN_ID`.
 - After each factor print one progress line, e.g. «✓ Clean geprüft – 3 Befunde strukturiert, 2 unstrukturiert».
 - Keep AI-function checks on samples (≤ 200 rows) to keep cost low.

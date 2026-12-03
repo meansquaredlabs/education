@@ -2,32 +2,24 @@
 -- ACME GmbH · HWZ-Seminar «AI Data Readiness» · Setup pro Trial-Account
 -- =====================================================================
 -- Ausführen (Schritt für Schritt im README.md):
---   1. Seminar-Code herunterladen und in ein eigenes GitHub-Repo pushen
---   2. Snowflake-Trial-Account anlegen (Enterprise, AWS, Europe Zürich oder Frankfurt)
---   3. Unten ACME_REPO_URL auf euer Repo setzen, dann in einem SQL-Worksheet «Run All»
---      Dauer ca. 2 Minuten. Kann wiederholt werden (setzt alles zurück).
---      Die letzte Zeile meldet OK oder FEHLER.
---   4. Projects » Workspaces » From Git repository: Workspace aus eurem Repo
---      anlegen (API Integration ACME_GIT_INTEGRATION) und dort die Notebooks öffnen.
+--   1. Dieses Skript in eine SQL-Datei im Workspace kopieren, Rolle ACCOUNTADMIN,
+--      «Run All». Dauer ca. 2 Minuten. Die letzte Zeile meldet:
+--      «Noch keine PDFs im Stage DOCS» – das ist beim ersten Mal richtig.
+--   2. Die zwei PDFs aus lab/docs/ in den Stage ACME_AI_READY.LAB.DOCS hochladen
+--      (Ingestion » Add Data » Load files into a Stage » ACME_AI_READY.LAB » DOCS, ohne Pfad).
+--   3. Nur die letzte Zeile nochmals ausführen: CALL ACME_LOAD_DOCS();
+--      Sie muss «OK – ACME_AI_READY.LAB ist bereit für Lab 1» melden.
+--   Erneutes «Run All» setzt alles zurück, übernimmt aber die hochgeladenen PDFs.
 --
 -- Was entsteht (alles in ACME_AI_READY.LAB, Warehouse ACME_LAB_WH XS):
---   Git:            API Integration ACME_GIT_INTEGRATION, Git Repository ACME_LAB_REPO
 --   strukturiert:   RAW_ORDERS, RAW_ORDERS_DELTA, RAW_CUSTOMERS, RAW_PRODUCTS, CUSTOMER_ID_MAP
 --   unstrukturiert: RAW_REVIEWS, zwei Richtlinien-PDFs im Stage DOCS,
 --                   DOC_PARSED_AI_CACHE (gelesen) und RAW_CHUNKS (naiv zerlegt)
 --   -> alles bereit für die 6-C-Prüfung, jedes C findet Mängel in beiden Datenarten
 --   AI_READY_RESULTS (leer, hier schreiben die Skills hinein), ACME_EVAL_SET (Lab 2)
+--   Prozedur ACME_LOAD_DOCS() liest die hochgeladenen PDFs und meldet den Status
 --   Prozedur ACME_CHECKPOINT('PHASE_1'..'PHASE_4' | 'VOR_LAB2') für alle, die aufholen müssen
 -- =====================================================================
-
--- >>> HIER ANPASSEN: euer GitHub-Repo mit dem Seminar-Code <<<
-SET ACME_REPO_URL = 'https://github.com/<euer-github-name>/hwz_data_ai_ready_seminar';
--- Unterordner im Repo, falls der Seminar-Code nicht im Hauptordner liegt (sonst leer lassen)
-SET ACME_REPO_DIR = '';
--- Privates Repo? Dann GitHub-Name und Personal Access Token eintragen (Rechte: Contents read).
--- Öffentliches Repo: beide leer lassen.
-SET ACME_GITHUB_USER = '';
-SET ACME_GITHUB_TOKEN = '';
 
 USE ROLE ACCOUNTADMIN;
 ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION';
@@ -36,32 +28,14 @@ CREATE WAREHOUSE IF NOT EXISTS ACME_LAB_WH
   WAREHOUSE_SIZE = XSMALL AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
 USE WAREHOUSE ACME_LAB_WH;
 
-CREATE OR REPLACE DATABASE ACME_AI_READY COMMENT = 'HWZ-Seminar AI Data Readiness – Lab ACME GmbH';
+-- Zurücksetzen: alte Lab-Datenbank kurz beiseitelegen, damit die hochgeladenen PDFs
+-- in die neue übernommen werden können (siehe Stage DOCS), danach wird sie gelöscht.
+DROP DATABASE IF EXISTS ACME_AI_READY_ALT;
+ALTER DATABASE IF EXISTS ACME_AI_READY RENAME TO ACME_AI_READY_ALT;
+CREATE DATABASE ACME_AI_READY COMMENT = 'HWZ-Seminar AI Data Readiness – Lab ACME GmbH';
 CREATE SCHEMA ACME_AI_READY.LAB;
 DROP SCHEMA IF EXISTS ACME_AI_READY.PUBLIC;
 USE SCHEMA ACME_AI_READY.LAB;
-
--- ---------------------------------------------------------------------
--- Git-Anbindung: Snowflake liest euer GitHub-Repo (PDFs, Notebooks, Skills).
--- Dieselbe Integration und dasselbe Secret nutzt ihr für den Workspace (Schritt 4).
--- ---------------------------------------------------------------------
-SET SQL_SECRET = IFF($ACME_GITHUB_TOKEN = '', 'SELECT ''öffentliches Repo – kein Secret nötig''',
-  'CREATE OR REPLACE SECRET ACME_AI_READY.LAB.ACME_GIT_SECRET TYPE = PASSWORD USERNAME = ''' || $ACME_GITHUB_USER
-  || ''' PASSWORD = ''' || $ACME_GITHUB_TOKEN || ''' COMMENT = ''GitHub-Token für das Seminar-Repo''');
-EXECUTE IMMEDIATE $SQL_SECRET;
-CREATE OR REPLACE API INTEGRATION ACME_GIT_INTEGRATION
-  API_PROVIDER = GIT_HTTPS_API
-  API_ALLOWED_PREFIXES = ('https://github.com/')
-  ALLOWED_AUTHENTICATION_SECRETS = all
-  ENABLED = TRUE
-  COMMENT = 'HWZ-Seminar: Zugriff auf das GitHub-Repo mit dem Seminar-Code';
-SET SQL_REPO = 'CREATE OR REPLACE GIT REPOSITORY ACME_AI_READY.LAB.ACME_LAB_REPO API_INTEGRATION = ACME_GIT_INTEGRATION ORIGIN = ''' || $ACME_REPO_URL || ''''
-  || IFF($ACME_GITHUB_TOKEN = '', '', ' GIT_CREDENTIALS = ACME_AI_READY.LAB.ACME_GIT_SECRET')
-  || ' COMMENT = ''Seminar-Repo: PDFs, Notebooks, Skills''';
-EXECUTE IMMEDIATE $SQL_REPO;
-SET ACME_GITHUB_TOKEN = '';   -- Token nicht in der Session stehen lassen
-ALTER GIT REPOSITORY ACME_LAB_REPO FETCH;
-SET ACME_REPO_PATH = '@ACME_AI_READY.LAB.ACME_LAB_REPO/branches/main/' || IFF($ACME_REPO_DIR = '', '', $ACME_REPO_DIR || '/');
 
 -- Rollen: ACME_ANALYST sieht maskierte Daten, ACME_PII sieht Klartext
 CREATE ROLE IF NOT EXISTS ACME_ANALYST;
@@ -246,28 +220,26 @@ INSERT INTO RAW_REVIEWS SELECT ID + 200, CUST_NO, PROD_ID, RDATE, STARS, TXT FRO
 
 -- ---------------------------------------------------------------------
 -- Dokumente: zwei Fassungen der Richtlinie (2023 veraltet, 2026 gültig)
--- PDFs aus dem öffentlichen Git-Repo in den Stage DOCS kopieren, einmal lesen,
--- dann naiv alle 1950 Zeichen zerlegen (so starten viele – genau das prüfen wir)
+-- Ihr ladet die PDFs von Hand in den Stage DOCS, ACME_LOAD_DOCS() liest sie einmal
+-- und zerlegt sie naiv alle 1950 Zeichen (so starten viele – genau das prüfen wir)
 -- ---------------------------------------------------------------------
 CREATE STAGE DOCS DIRECTORY = (ENABLE = TRUE) ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
-  COMMENT = 'Richtlinien der ACME GmbH (PDF)';
+  COMMENT = 'Richtlinien der ACME GmbH (PDF), von Hand hochgeladen';
 
-SET SQL_COPY = 'COPY FILES INTO @ACME_AI_READY.LAB.DOCS FROM ' || $ACME_REPO_PATH || 'lab/docs/ PATTERN = ''.*[.]pdf''';
-EXECUTE IMMEDIATE $SQL_COPY;
-ALTER STAGE DOCS REFRESH;
+CREATE TABLE DOC_PARSED_AI_CACHE (FILE_NAME VARCHAR, PAGE_NO NUMBER, PAGE_TEXT VARCHAR)
+  COMMENT = 'Einmal gelesene PDF-Seiten (AI_PARSE_DOCUMENT), damit niemand doppelt bezahlt';
+CREATE TABLE RAW_CHUNKS (CHUNK_NO NUMBER, CHUNK_TEXT VARCHAR);
 
-CREATE TABLE DOC_PARSED_AI_CACHE COMMENT = 'Einmal gelesene PDF-Seiten (AI_PARSE_DOCUMENT), damit niemand doppelt bezahlt' AS
-WITH f AS (SELECT RELATIVE_PATH AS FILE_NAME,
-             AI_PARSE_DOCUMENT(TO_FILE('@ACME_AI_READY.LAB.DOCS', RELATIVE_PATH), {'mode': 'LAYOUT', 'page_split': TRUE}) AS DOC
-           FROM DIRECTORY(@ACME_AI_READY.LAB.DOCS))
-SELECT f.FILE_NAME, pg.index + 1 AS PAGE_NO, pg.value:content::STRING AS PAGE_TEXT
-FROM f, LATERAL FLATTEN(INPUT => f.DOC:pages) pg;
-
-CREATE TABLE RAW_CHUNKS AS
-SELECT ROW_NUMBER() OVER (ORDER BY c.FILE_NAME DESC, c.PAGE_NO, r.value) AS CHUNK_NO,
-       SUBSTR(c.PAGE_TEXT, r.value * 1950 + 1, 1950) AS CHUNK_TEXT
-FROM DOC_PARSED_AI_CACHE c,
-     LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, GREATEST(1, CEIL(LENGTH(c.PAGE_TEXT) / 1950)))) r;
+-- Bei erneutem «Run All»: bereits hochgeladene PDFs aus der alten Datenbank übernehmen
+EXECUTE IMMEDIATE $$
+BEGIN
+  COPY FILES INTO @ACME_AI_READY.LAB.DOCS FROM @ACME_AI_READY_ALT.LAB.DOCS PATTERN = '.*[.]pdf';
+  RETURN 'PDFs aus dem letzten Setup übernommen';
+EXCEPTION
+  WHEN OTHER THEN RETURN 'Erstes Setup – noch keine PDFs zum Übernehmen';
+END;
+$$;
+DROP DATABASE IF EXISTS ACME_AI_READY_ALT;
 
 -- ---------------------------------------------------------------------
 -- Ergebnistabelle der 6-C-Prüfungen (Skills schreiben hier hinein)
@@ -314,12 +286,20 @@ INSERT INTO ACME_EVAL_SET SELECT 8, 'Text-to-SQL (scheitert bewusst)', 'Wie hoch
   PARSE_JSON(OBJECT_CONSTRUCT('ground_truth_output', 'Die Retourenquote des ACME Turbo X lag bei rund ' || $TX_RET || ' % (Toleranz ±3 Prozentpunkte).',
    'ground_truth_invocations', ARRAY_CONSTRUCT(OBJECT_CONSTRUCT('tool_name', 'ACME_Umsatz')))::STRING);
 
+-- Die «Wahrheit» braucht es nur zum Erzeugen. Weg damit, sonst rechnen Skills
+-- und Agent mit sauberen Daten statt mit den Rohdaten. Übrig bleiben zwei Sollwerte
+-- für die Kontrolle der Pipeline im Notebook.
+CREATE TABLE ACME_SOLL COMMENT = 'Sollwerte für die Kontrolle der Gold-Tabelle (Anzahl Bestellungen, Umsatz)' AS
+SELECT COUNT(*) AS ANZAHL_BESTELLUNGEN, SUM(AMOUNT_CHF) AS UMSATZ_CHF FROM GT_ORDERS;
+DROP TABLE GT_ORDERS;
+DROP TABLE GT_REVIEWS;
+
 -- =====================================================================
 -- Referenz-Prüfungen und Aufholen: ACME_CHECKPOINT(phase)
 --   PHASE_1  Referenz-6-C-Prüfung (vorher) in AI_READY_RESULTS
 --   PHASE_2  Verbessern: Beschreibungen, Schlüssel, Tags, Maskierung, Dokument-Metadaten
---   PHASE_3  Pipeline: V_FACT_ORDERS, V_DIM_*, REVIEWS_CLEAN, POLICY_CHUNKS + Prüfung nachher
---   PHASE_4  Semantic View SV_ACME_SALES
+--   PHASE_3  Pipeline: Gold-Tabelle GOLD_ORDERS (Dynamic Table), REVIEWS_CLEAN, POLICY_CHUNKS + Prüfung nachher
+--   PHASE_4  Semantic View SV_ACME_SALES auf GOLD_ORDERS
 --   VOR_LAB2 alles bis und mit PHASE_4
 -- =====================================================================
 CREATE OR REPLACE PROCEDURE ACME_CHECKS(P_PHASE VARCHAR)
@@ -358,15 +338,15 @@ BEGIN
   ELSE
     INSERT INTO AI_READY_RESULTS (RUN_ID, PHASE, C, DATENART, REQUIREMENT, OBJEKT, BEFUNDE, PASSED, DETAIL, FIX_TYPE)
     SELECT :run_id, 'nachher', C, DATENART, REQUIREMENT, OBJEKT, BEFUNDE, BEFUNDE = 0, DETAIL, IFF(BEFUNDE = 0, NULL, FIX_TYPE) FROM (
-     SELECT 'Clean' C, 'strukturiert' DATENART, 'uniqueness' REQUIREMENT, 'V_FACT_ORDERS' OBJEKT, (SELECT COUNT(*) - COUNT(DISTINCT ORDER_ID) FROM V_FACT_ORDERS) BEFUNDE, 'Doppelte Bestellnummern blähen den Umsatz einzelner Kunden auf.' DETAIL, 'pipeline' FIX_TYPE
-     UNION ALL SELECT 'Clean','strukturiert','data_completeness','V_FACT_ORDERS', (SELECT COUNT_IF(AMOUNT_CHF IS NULL) FROM V_FACT_ORDERS), 'Bestellungen ohne Betrag fehlen in jeder Umsatzzahl.', 'pipeline'
-     UNION ALL SELECT 'Clean','strukturiert','value_range_validity','V_FACT_ORDERS', (SELECT COUNT_IF(QUANTITY < 0) FROM V_FACT_ORDERS), 'Negative Mengen verfälschen Summen und Durchschnitte.', 'pipeline'
-     UNION ALL SELECT 'Clean','strukturiert','categorical_validity','V_DIM_CUSTOMER', (SELECT COUNT_IF(REGION NOT IN ('Nord','Süd','Ost','West')) FROM V_DIM_CUSTOMER), 'Uneinheitliche Regionsnamen zerlegen eine Region in mehrere.', 'pipeline'
-     UNION ALL SELECT 'Contextual','strukturiert','semantic_documentation','V_*', (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'LAB' AND TABLE_NAME IN ('V_FACT_ORDERS','V_DIM_CUSTOMER','V_DIM_PRODUCT') AND COMMENT IS NULL), 'Ohne Beschreibung rät die KI.', 'verbessern'
+     SELECT 'Clean' C, 'strukturiert' DATENART, 'uniqueness' REQUIREMENT, 'GOLD_ORDERS' OBJEKT, (SELECT COUNT(*) - COUNT(DISTINCT ORDER_ID) FROM GOLD_ORDERS) BEFUNDE, 'Doppelte Bestellnummern blähen den Umsatz einzelner Kunden auf.' DETAIL, 'pipeline' FIX_TYPE
+     UNION ALL SELECT 'Clean','strukturiert','data_completeness','GOLD_ORDERS', (SELECT COUNT_IF(AMOUNT_CHF IS NULL) FROM GOLD_ORDERS), 'Bestellungen ohne Betrag fehlen in jeder Umsatzzahl.', 'pipeline'
+     UNION ALL SELECT 'Clean','strukturiert','value_range_validity','GOLD_ORDERS', (SELECT COUNT_IF(QUANTITY < 0) FROM GOLD_ORDERS), 'Negative Mengen verfälschen Summen und Durchschnitte.', 'pipeline'
+     UNION ALL SELECT 'Clean','strukturiert','categorical_validity','GOLD_ORDERS', (SELECT COUNT_IF(REGION NOT IN ('Nord','Süd','Ost','West')) FROM GOLD_ORDERS), 'Uneinheitliche Regionsnamen zerlegen eine Region in mehrere.', 'pipeline'
+     UNION ALL SELECT 'Contextual','strukturiert','semantic_documentation','GOLD_ORDERS', (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'LAB' AND TABLE_NAME = 'GOLD_ORDERS' AND COMMENT IS NULL), 'Ohne Beschreibung rät die KI.', 'verbessern'
      UNION ALL SELECT 'Contextual','strukturiert','relationship_declaration','RAW_*', IFF((SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = 'LAB' AND CONSTRAINT_TYPE = 'PRIMARY KEY' AND TABLE_NAME IN ('RAW_CUSTOMERS','RAW_PRODUCTS')) = 2, 0, 2), 'Ohne Schlüssel kennt die KI die Verknüpfungen nicht.', 'verbessern'
-     UNION ALL SELECT 'Consumable','strukturiert','native_format','V_FACT_ORDERS', (SELECT COUNT_IF(ORDER_DATE IS NULL OR AMOUNT_CHF IS NULL) FROM V_FACT_ORDERS), 'Datum und Betrag nicht typisiert.', 'pipeline'
-     UNION ALL SELECT 'Current','strukturiert','data_freshness','V_FACT_ORDERS', (SELECT DATEDIFF(day, MAX(ORDER_DATE), (SELECT AS_OF_DATE FROM ACME_CONFIG)) - 1 FROM V_FACT_ORDERS), 'Die letzten Wochen fehlen.', 'pipeline'
-     UNION ALL SELECT 'Correlated','strukturiert','referential_integrity','V_FACT_ORDERS', (SELECT COUNT(*) FROM V_FACT_ORDERS o LEFT JOIN V_DIM_CUSTOMER c USING (CUSTOMER_ID) WHERE c.CUSTOMER_ID IS NULL), 'Umsatz verschwindet im Join.', 'pipeline'
+     UNION ALL SELECT 'Consumable','strukturiert','native_format','GOLD_ORDERS', (SELECT COUNT_IF(ORDER_DATE IS NULL OR AMOUNT_CHF IS NULL) FROM GOLD_ORDERS), 'Datum und Betrag nicht typisiert.', 'pipeline'
+     UNION ALL SELECT 'Current','strukturiert','data_freshness','GOLD_ORDERS', (SELECT DATEDIFF(day, MAX(ORDER_DATE), (SELECT AS_OF_DATE FROM ACME_CONFIG)) - 1 FROM GOLD_ORDERS), 'Die letzten Wochen fehlen.', 'pipeline'
+     UNION ALL SELECT 'Correlated','strukturiert','referential_integrity','GOLD_ORDERS', (SELECT COUNT_IF(CUSTOMER_NAME IS NULL OR PRODUCT_NAME IS NULL) FROM GOLD_ORDERS), 'Umsatz verschwindet im Join.', 'pipeline'
      UNION ALL SELECT 'Compliant','strukturiert','pii_protection','RAW_CUSTOMERS', 2 - LEAST(:n_masked, 2), 'E-Mail und Telefon im Klartext.', 'verbessern'
      UNION ALL SELECT 'Clean','unstrukturiert','uniqueness','REVIEWS_CLEAN', (SELECT COUNT_IF(TRIM(REVIEW_TEXT) = '') + COUNT(*) - COUNT(DISTINCT CUSTOMER_ID || PRODUCT_ID || REVIEW_TEXT) FROM REVIEWS_CLEAN), 'Leere und doppelte Texte.', 'pipeline'
      UNION ALL SELECT 'Clean','unstrukturiert','label_consistency','REVIEWS_CLEAN', 0, 'Bewusst akzeptiert: die Spalte SENTIMENT macht den Widerspruch zu den Sternen sichtbar.', 'pipeline'
@@ -443,42 +423,39 @@ BEGIN
   END IF;
 
   -- PHASE_3 · Pipeline (Data Products neben den Rohdaten)
-  CREATE OR REPLACE VIEW V_FACT_ORDERS COMMENT = 'Bereinigte Bestellungen der ACME GmbH (eine Zeile pro Bestellung, inkl. verspäteter Lieferung)' AS
-  WITH u AS (SELECT * FROM RAW_ORDERS UNION ALL SELECT * FROM RAW_ORDERS_DELTA)
-  SELECT u.ORDER_ID,
-    COALESCE(TRY_TO_DATE(u.DT,'YYYY-MM-DD'), TRY_TO_DATE(u.DT,'DD.MM.YYYY'), TRY_TO_DATE(u.DT,'MM/DD/YYYY')) AS ORDER_DATE,
-    COALESCE(m.NEW_CUST_NO, u.CUST_NO) AS CUSTOMER_ID, u.PROD_ID AS PRODUCT_ID, u.QTY AS QUANTITY,
-    TRY_TO_NUMBER(REPLACE(REPLACE(u.AMT, 'CHF ', ''), ',', '.'), 12, 2) AS AMOUNT_CHF, u.RET AS IS_RETURNED
-  FROM u LEFT JOIN CUSTOMER_ID_MAP m ON m.OLD_CUST_NO = u.CUST_NO
-  WHERE u.AMT IS NOT NULL AND u.QTY > 0
-  QUALIFY ROW_NUMBER() OVER (PARTITION BY u.ORDER_ID ORDER BY u.ORDER_ID) = 1;
-  CREATE OR REPLACE VIEW V_DIM_CUSTOMER COMMENT = 'Kundenstamm der ACME GmbH mit vereinheitlichten Regionen' AS
-  SELECT CUST_NO AS CUSTOMER_ID, NAME AS CUSTOMER_NAME,
-    CASE WHEN TRIM(REGION) ILIKE 'nord%' THEN 'Nord' WHEN TRIM(REGION) ILIKE 'süd%' OR TRIM(REGION) ILIKE 'sued%' THEN 'Süd'
-         WHEN TRIM(REGION) ILIKE 'ost%' THEN 'Ost' ELSE 'West' END AS REGION,
-    SEG AS SEGMENT, EMAIL, PHONE
-  FROM RAW_CUSTOMERS;
-  CREATE OR REPLACE VIEW V_DIM_PRODUCT COMMENT = 'Produktkatalog der ACME GmbH' AS
-  SELECT PROD_ID AS PRODUCT_ID, PROD_NAME AS PRODUCT_NAME, CAT AS CATEGORY, LIST_PRICE AS LIST_PRICE_CHF FROM RAW_PRODUCTS;
-  COMMENT ON COLUMN V_FACT_ORDERS.ORDER_ID IS 'Eindeutige Bestellnummer';
-  COMMENT ON COLUMN V_FACT_ORDERS.ORDER_DATE IS 'Bestelldatum';
-  COMMENT ON COLUMN V_FACT_ORDERS.CUSTOMER_ID IS 'Kundennummer (Altnummern bereits umgeschlüsselt)';
-  COMMENT ON COLUMN V_FACT_ORDERS.PRODUCT_ID IS 'Produktnummer, z. B. P07 = ACME Turbo X';
-  COMMENT ON COLUMN V_FACT_ORDERS.QUANTITY IS 'Bestellte Menge in Stück';
-  COMMENT ON COLUMN V_FACT_ORDERS.AMOUNT_CHF IS 'Bestellwert in CHF (Umsatz, ohne MWST)';
-  COMMENT ON COLUMN V_FACT_ORDERS.IS_RETURNED IS 'TRUE, wenn die Bestellung retourniert wurde';
-  COMMENT ON COLUMN V_DIM_CUSTOMER.CUSTOMER_ID IS 'Kundennummer';
-  COMMENT ON COLUMN V_DIM_CUSTOMER.CUSTOMER_NAME IS 'Firmen- oder Personenname';
-  COMMENT ON COLUMN V_DIM_CUSTOMER.REGION IS 'Verkaufsregion: Nord, Süd, Ost, West';
-  COMMENT ON COLUMN V_DIM_CUSTOMER.SEGMENT IS 'B2B = Geschäftskunde, B2C = Privatkunde';
-  COMMENT ON COLUMN V_DIM_CUSTOMER.EMAIL IS 'E-Mail (maskiert, ausser Rolle ACME_PII)';
-  COMMENT ON COLUMN V_DIM_CUSTOMER.PHONE IS 'Telefon (maskiert, ausser Rolle ACME_PII)';
-  COMMENT ON COLUMN V_DIM_PRODUCT.PRODUCT_ID IS 'Produktnummer';
-  COMMENT ON COLUMN V_DIM_PRODUCT.PRODUCT_NAME IS 'Produktname';
-  COMMENT ON COLUMN V_DIM_PRODUCT.CATEGORY IS 'Produktkategorie';
-  COMMENT ON COLUMN V_DIM_PRODUCT.LIST_PRICE_CHF IS 'Listenpreis in CHF';
-  ALTER VIEW V_FACT_ORDERS SET TAG DATA_OWNER = 'Leitung Verkauf';
-  ALTER VIEW V_DIM_CUSTOMER SET TAG DATA_OWNER = 'Leitung Verkauf';
+  CREATE OR REPLACE DYNAMIC TABLE GOLD_ORDERS (
+      ORDER_ID COMMENT 'Eindeutige Bestellnummer',
+      ORDER_DATE COMMENT 'Bestelldatum',
+      CUSTOMER_ID COMMENT 'Kundennummer (Altnummern bereits umgeschlüsselt)',
+      CUSTOMER_NAME COMMENT 'Firmen- oder Personenname des Kunden',
+      REGION COMMENT 'Verkaufsregion: Nord, Süd, Ost, West',
+      SEGMENT COMMENT 'B2B = Geschäftskunde, B2C = Privatkunde',
+      PRODUCT_ID COMMENT 'Produktnummer, z. B. P07 = ACME Turbo X',
+      PRODUCT_NAME COMMENT 'Produktname',
+      CATEGORY COMMENT 'Produktkategorie',
+      QUANTITY COMMENT 'Bestellte Menge in Stück',
+      AMOUNT_CHF COMMENT 'Bestellwert in CHF (Umsatz, ohne MWST)',
+      IS_RETURNED COMMENT 'TRUE, wenn die Bestellung retourniert wurde'
+    )
+    TARGET_LAG = '1 hour' WAREHOUSE = ACME_LAB_WH
+    COMMENT = 'Gold-Tabelle: bereinigte Bestellungen der ACME GmbH mit Kunde und Produkt, eine Zeile pro Bestellung, ohne Personendaten'
+  AS
+  WITH u AS (SELECT * FROM RAW_ORDERS UNION ALL SELECT * FROM RAW_ORDERS_DELTA),
+  o AS (
+    SELECT u.ORDER_ID,
+      COALESCE(TRY_TO_DATE(u.DT, 'YYYY-MM-DD'), TRY_TO_DATE(u.DT, 'DD.MM.YYYY'), TRY_TO_DATE(u.DT, 'MM/DD/YYYY')) AS ORDER_DATE,
+      COALESCE(m.NEW_CUST_NO, u.CUST_NO) AS CUSTOMER_ID, u.PROD_ID, u.QTY,
+      TRY_TO_NUMBER(REPLACE(REPLACE(u.AMT, 'CHF ', ''), ',', '.'), 12, 2) AS AMOUNT_CHF, u.RET
+    FROM u LEFT JOIN CUSTOMER_ID_MAP m ON m.OLD_CUST_NO = u.CUST_NO
+    WHERE u.AMT IS NOT NULL AND u.QTY > 0
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY u.ORDER_ID ORDER BY u.ORDER_ID) = 1)
+  SELECT o.ORDER_ID, o.ORDER_DATE, o.CUSTOMER_ID, c.NAME,
+    CASE WHEN TRIM(c.REGION) ILIKE 'nord%' THEN 'Nord' WHEN TRIM(c.REGION) ILIKE 'süd%' OR TRIM(c.REGION) ILIKE 'sued%' THEN 'Süd'
+         WHEN TRIM(c.REGION) ILIKE 'ost%' THEN 'Ost' ELSE 'West' END,
+    c.SEG, o.PROD_ID, p.PROD_NAME, p.CAT, o.QTY, o.AMOUNT_CHF, o.RET
+  FROM o JOIN RAW_CUSTOMERS c ON c.CUST_NO = o.CUSTOMER_ID
+         JOIN RAW_PRODUCTS p ON p.PROD_ID = o.PROD_ID;
+  ALTER DYNAMIC TABLE GOLD_ORDERS SET TAG DATA_OWNER = 'Leitung Verkauf';
 
   CREATE TABLE IF NOT EXISTS REVIEWS_AI_CACHE AS
   SELECT ID, AI_REDACT(TXT) AS TEXT_REDACTED,
@@ -503,78 +480,105 @@ BEGIN
   ALTER TABLE POLICY_CHUNKS SET TAG DATA_OWNER = 'Leitung Verkauf';
   GRANT SELECT ON TABLE REVIEWS_CLEAN TO ROLE ACME_ANALYST;
   GRANT SELECT ON TABLE POLICY_CHUNKS TO ROLE ACME_ANALYST;
-  GRANT SELECT ON ALL VIEWS IN SCHEMA ACME_AI_READY.LAB TO ROLE ACME_ANALYST;
+  GRANT SELECT ON DYNAMIC TABLE GOLD_ORDERS TO ROLE ACME_ANALYST;
   CALL ACME_CHECKS('nachher');
   IF (ph = 'PHASE_3') THEN
-    RETURN 'PHASE_3 bereit: V_FACT_ORDERS, V_DIM_CUSTOMER, V_DIM_PRODUCT, REVIEWS_CLEAN, POLICY_CHUNKS, Prüfung nachher';
+    RETURN 'PHASE_3 bereit: GOLD_ORDERS, REVIEWS_CLEAN, POLICY_CHUNKS, Prüfung nachher';
   END IF;
 
   -- PHASE_4 · Semantic View
   CREATE OR REPLACE SEMANTIC VIEW SV_ACME_SALES
     TABLES (
-      orders AS ACME_AI_READY.LAB.V_FACT_ORDERS PRIMARY KEY (ORDER_ID) WITH SYNONYMS ('Bestellungen', 'Aufträge', 'Verkäufe') COMMENT = 'Bereinigte Bestellungen der ACME GmbH',
-      customers AS ACME_AI_READY.LAB.V_DIM_CUSTOMER PRIMARY KEY (CUSTOMER_ID) WITH SYNONYMS ('Kunden', 'Kundinnen') COMMENT = 'Kundenstamm',
-      products AS ACME_AI_READY.LAB.V_DIM_PRODUCT PRIMARY KEY (PRODUCT_ID) WITH SYNONYMS ('Produkte', 'Artikel') COMMENT = 'Produktkatalog',
-      reviews AS ACME_AI_READY.LAB.REVIEWS_CLEAN PRIMARY KEY (REVIEW_ID) WITH SYNONYMS ('Bewertungen', 'Rezensionen', 'Kundenfeedback') COMMENT = 'Bereinigte Kundenbewertungen'
-    )
-    RELATIONSHIPS (
-      orders_to_customers AS orders (CUSTOMER_ID) REFERENCES customers,
-      orders_to_products AS orders (PRODUCT_ID) REFERENCES products,
-      reviews_to_customers AS reviews (CUSTOMER_ID) REFERENCES customers,
-      reviews_to_products AS reviews (PRODUCT_ID) REFERENCES products
+      orders AS ACME_AI_READY.LAB.GOLD_ORDERS PRIMARY KEY (ORDER_ID) WITH SYNONYMS ('Bestellungen', 'Aufträge', 'Verkäufe') COMMENT = 'Bereinigte Bestellungen der ACME GmbH mit Kunde und Produkt'
     )
     FACTS (
       orders.amount AS AMOUNT_CHF COMMENT = 'Bestellwert in CHF',
-      orders.quantity AS QUANTITY COMMENT = 'Menge in Stück',
-      reviews.stars AS STARS COMMENT = 'Sternebewertung 1 bis 5'
+      orders.quantity AS QUANTITY COMMENT = 'Menge in Stück'
     )
     DIMENSIONS (
       orders.order_date AS ORDER_DATE WITH SYNONYMS = ('Bestelldatum', 'Datum') COMMENT = 'Bestelldatum',
       orders.order_month AS DATE_TRUNC('month', ORDER_DATE) WITH SYNONYMS = ('Monat') COMMENT = 'Bestellmonat',
-      customers.customer_name AS CUSTOMER_NAME WITH SYNONYMS = ('Kunde', 'Kundenname', 'Firma') COMMENT = 'Name des Kunden',
-      customers.region AS REGION WITH SYNONYMS = ('Verkaufsgebiet', 'Gebiet') COMMENT = 'Verkaufsregion: Nord, Süd, Ost, West',
-      customers.segment AS SEGMENT WITH SYNONYMS = ('Kundensegment', 'Kundentyp') COMMENT = 'B2B = Geschäftskunden, B2C = Privatkunden',
-      products.product_name AS PRODUCT_NAME WITH SYNONYMS = ('Produkt', 'Artikel') COMMENT = 'Produktname, z. B. ACME Turbo X',
-      products.category AS CATEGORY WITH SYNONYMS = ('Kategorie', 'Warengruppe') COMMENT = 'Produktkategorie',
-      reviews.review_date AS REVIEW_DATE COMMENT = 'Datum der Bewertung',
-      reviews.sentiment AS SENTIMENT WITH SYNONYMS = ('Stimmung', 'Tonalität') COMMENT = 'positive, neutral oder negative (aus dem Text bestimmt)'
+      orders.customer_name AS CUSTOMER_NAME WITH SYNONYMS = ('Kunde', 'Kundenname', 'Firma') COMMENT = 'Name des Kunden',
+      orders.region AS REGION WITH SYNONYMS = ('Verkaufsgebiet', 'Gebiet') COMMENT = 'Verkaufsregion: Nord, Süd, Ost, West',
+      orders.segment AS SEGMENT WITH SYNONYMS = ('Kundensegment', 'Kundentyp') COMMENT = 'B2B = Geschäftskunden, B2C = Privatkunden',
+      orders.product_name AS PRODUCT_NAME WITH SYNONYMS = ('Produkt', 'Artikel') COMMENT = 'Produktname, z. B. ACME Turbo X',
+      orders.category AS CATEGORY WITH SYNONYMS = ('Kategorie', 'Warengruppe') COMMENT = 'Produktkategorie'
     )
     METRICS (
       orders.revenue AS SUM(orders.amount) WITH SYNONYMS = ('Umsatz', 'Verkaufsvolumen', 'Erlös') COMMENT = 'Umsatz in CHF',
       orders.order_count AS COUNT(orders.ORDER_ID) WITH SYNONYMS = ('Anzahl Bestellungen') COMMENT = 'Anzahl Bestellungen',
-      orders.avg_order_value AS AVG(orders.amount) WITH SYNONYMS = ('Durchschnittlicher Bestellwert', 'Warenkorb') COMMENT = 'Durchschnittlicher Bestellwert in CHF',
-      reviews.avg_stars AS AVG(reviews.stars) WITH SYNONYMS = ('Durchschnittliche Bewertung') COMMENT = 'Durchschnittliche Sternebewertung',
-      reviews.negative_share AS AVG(IFF(reviews.SENTIMENT = 'negative', 1, 0)) WITH SYNONYMS = ('Anteil negativer Bewertungen') COMMENT = 'Anteil negativer Bewertungen (0 bis 1)'
+      orders.avg_order_value AS AVG(orders.amount) WITH SYNONYMS = ('Durchschnittlicher Bestellwert', 'Warenkorb') COMMENT = 'Durchschnittlicher Bestellwert in CHF'
     )
-    COMMENT = 'ACME GmbH: Umsatz, Kunden, Produkte und Bewertungen'
+    COMMENT = 'ACME GmbH: Umsatz, Bestellungen, Kunden und Produkte (auf der Gold-Tabelle GOLD_ORDERS)'
     AI_SQL_GENERATION 'Beträge sind CHF. Runde Beträge auf ganze Franken und Anteile auf eine Nachkommastelle in Prozent.'
     AI_VERIFIED_QUERIES (
       umsatz_pro_region AS (
         QUESTION 'Wie hoch ist der Umsatz pro Region?'
-        SQL 'SELECT c.region, SUM(o.amount_chf) AS umsatz FROM orders o JOIN customers c ON o.customer_id = c.customer_id GROUP BY c.region ORDER BY umsatz DESC'
+        SQL 'SELECT region, SUM(amount_chf) AS umsatz FROM orders GROUP BY region ORDER BY umsatz DESC'
       ),
       umsatz_pro_monat AS (
         QUESTION 'Wie hat sich der Umsatz pro Monat entwickelt?'
-        SQL 'SELECT DATE_TRUNC(''month'', o.order_date) AS monat, SUM(o.amount_chf) AS umsatz FROM orders o GROUP BY monat ORDER BY monat'
+        SQL 'SELECT DATE_TRUNC(''month'', order_date) AS monat, SUM(amount_chf) AS umsatz FROM orders GROUP BY monat ORDER BY monat'
       ),
-      bestellungen_pro_produkt AS (
-        QUESTION 'Wie viele Bestellungen gibt es pro Produkt?'
-        SQL 'SELECT p.product_name, COUNT(o.order_id) AS bestellungen FROM orders o JOIN products p ON o.product_id = p.product_id GROUP BY p.product_name ORDER BY bestellungen DESC'
+      top_kunde AS (
+        QUESTION 'Welcher Kunde hat den höchsten Umsatz?'
+        SQL 'SELECT customer_name, SUM(amount_chf) AS umsatz FROM orders GROUP BY customer_name ORDER BY umsatz DESC LIMIT 1'
       )
     );
-  RETURN ph || ' bereit: Data Products und Semantic View SV_ACME_SALES';
+  RETURN ph || ' bereit: GOLD_ORDERS und Semantic View SV_ACME_SALES';
 END;
 $$;
 
 -- ---------------------------------------------------------------------
--- Statusprüfung: jede Rohdatenquelle vorhanden?
+-- PDFs lesen und Status melden: nach dem Hochladen der PDFs ausführen.
+-- Kann beliebig oft laufen (liest die Dateien im Stage jeweils neu).
 -- ---------------------------------------------------------------------
-SELECT IFF(
-  (SELECT COUNT(*) FROM RAW_ORDERS) > 4000 AND (SELECT COUNT(*) FROM RAW_ORDERS_DELTA) > 100
-  AND (SELECT COUNT(*) FROM RAW_REVIEWS) = 208 AND (SELECT COUNT(DISTINCT FILE_NAME) FROM DOC_PARSED_AI_CACHE) = 2
-  AND (SELECT COUNT(*) FROM RAW_CHUNKS) > 4 AND (SELECT COUNT(*) FROM ACME_EVAL_SET) = 8
-  AND (SELECT COUNT(*) FROM DIRECTORY(@DOCS)) = 2,
-  'OK – ACME_AI_READY.LAB ist bereit für Lab 1',
-  'FEHLER – bitte Setup erneut ausführen und die erste Fehlermeldung prüfen') AS SETUP_STATUS,
-  (SELECT COUNT(*) FROM RAW_ORDERS) AS BESTELLUNGEN, (SELECT COUNT(*) FROM RAW_REVIEWS) AS BEWERTUNGEN,
-  (SELECT COUNT(*) FROM RAW_CHUNKS) AS CHUNKS, (SELECT AS_OF_DATE FROM ACME_CONFIG) AS STICHTAG;
+CREATE OR REPLACE PROCEDURE ACME_LOAD_DOCS()
+RETURNS VARCHAR LANGUAGE SQL
+COMMENT = 'Liest die hochgeladenen Richtlinien-PDFs (Stage DOCS) und prüft, ob das Lab bereit ist'
+EXECUTE AS CALLER
+AS
+$$
+DECLARE
+  n_files NUMBER DEFAULT 0;
+  n_ok NUMBER DEFAULT 0;
+BEGIN
+  ALTER STAGE ACME_AI_READY.LAB.DOCS REFRESH;
+  SELECT COUNT(*) INTO :n_files FROM DIRECTORY(@ACME_AI_READY.LAB.DOCS) WHERE RELATIVE_PATH ILIKE '%.pdf';
+  IF (n_files = 0) THEN
+    RETURN 'Noch keine PDFs im Stage DOCS – bitte die zwei PDFs aus lab/docs/ hochladen, dann CALL ACME_LOAD_DOCS();';
+  END IF;
+
+  TRUNCATE TABLE DOC_PARSED_AI_CACHE;
+  INSERT INTO DOC_PARSED_AI_CACHE
+  WITH f AS (SELECT SPLIT_PART(RELATIVE_PATH, '/', -1) AS FILE_NAME,
+               AI_PARSE_DOCUMENT(TO_FILE('@ACME_AI_READY.LAB.DOCS', RELATIVE_PATH), {'mode': 'LAYOUT', 'page_split': TRUE}) AS DOC
+             FROM DIRECTORY(@ACME_AI_READY.LAB.DOCS) WHERE RELATIVE_PATH ILIKE '%.pdf')
+  SELECT f.FILE_NAME, pg.index + 1, pg.value:content::STRING
+  FROM f, LATERAL FLATTEN(INPUT => f.DOC:pages) pg;
+
+  TRUNCATE TABLE RAW_CHUNKS;
+  INSERT INTO RAW_CHUNKS
+  SELECT ROW_NUMBER() OVER (ORDER BY c.FILE_NAME DESC, c.PAGE_NO, r.value),
+         SUBSTR(c.PAGE_TEXT, r.value * 1950 + 1, 1950)
+  FROM DOC_PARSED_AI_CACHE c,
+       LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, GREATEST(1, CEIL(LENGTH(c.PAGE_TEXT) / 1950)))) r;
+
+  SELECT COUNT(DISTINCT FILE_NAME) INTO :n_ok FROM DOC_PARSED_AI_CACHE
+  WHERE FILE_NAME IN ('ACME_Richtlinie_Rabatte_Retouren_2023.pdf', 'ACME_Richtlinie_Rabatte_Retouren_2026.pdf');
+  IF (n_ok < 2) THEN
+    RETURN 'FEHLER – im Stage DOCS fehlt eine der zwei Richtlinien (Dateinamen nicht umbenennen): '
+      || :n_files || ' PDF(s) gefunden, ' || :n_ok || ' von 2 erkannt.';
+  END IF;
+  IF ((SELECT COUNT(*) FROM RAW_ORDERS) > 4000 AND (SELECT COUNT(*) FROM RAW_ORDERS_DELTA) > 100
+      AND (SELECT COUNT(*) FROM RAW_REVIEWS) = 208 AND (SELECT COUNT(*) FROM RAW_CHUNKS) > 4
+      AND (SELECT COUNT(*) FROM ACME_EVAL_SET) = 8) THEN
+    RETURN 'OK – ACME_AI_READY.LAB ist bereit für Lab 1 (' || (SELECT COUNT(*) FROM RAW_CHUNKS) || ' Chunks, Stichtag '
+      || (SELECT TO_CHAR(AS_OF_DATE, 'DD.MM.YYYY') FROM ACME_CONFIG) || ')';
+  END IF;
+  RETURN 'FEHLER – Rohdaten unvollständig, bitte Setup mit «Run All» neu ausführen (danach PDFs neu hochladen)';
+END;
+$$;
+
+-- Nach dem Hochladen der PDFs nur diese Zeile nochmals ausführen:
+CALL ACME_LOAD_DOCS();

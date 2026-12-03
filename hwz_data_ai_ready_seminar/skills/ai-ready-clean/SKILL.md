@@ -33,10 +33,10 @@ CREATE TABLE IF NOT EXISTS {db}.{schema}.AI_READY_RESULTS (
 - `BEFUNDE` = number of offending rows/columns/chunks (0 if passed); `DETAIL` = one German sentence with the business impact.
 - `FIX_TYPE` for every failed row:
   - `verbessern` – metadata/governance on existing objects, no new data object: comments, PK/FK constraints, tags, masking/row policies, document metadata (title, owner, validity), grants, change tracking.
-  - `pipeline` – needs a new data product next to the raw data: typed/deduplicated view, cleaned/redacted text table, structure-aware chunk table, search service, semantic view.
+  - `pipeline` – needs a new data product next to the raw data: typed/deduplicated gold table (`GOLD_ORDERS`, dynamic table), cleaned/redacted text table, structure-aware chunk table, search service, semantic view.
 
 **Lab objects (ACME_AI_READY.LAB)** – when remediating, use exactly these names so the notebook checks work:
-`V_FACT_ORDERS`, `V_DIM_CUSTOMER`, `V_DIM_PRODUCT`, `REVIEWS_CLEAN`, `DOC_METADATA`, `POLICY_CHUNKS`, `SV_ACME_SALES`, `SEARCH_ACME_DOCS`.
+`GOLD_ORDERS`, `REVIEWS_CLEAN`, `DOC_METADATA`, `POLICY_CHUNKS`, `SV_ACME_SALES`, `SEARCH_ACME_DOCS`.
 
 ## Workflow
 
@@ -57,6 +57,8 @@ SELECT table_name, table_type, row_count FROM {db}.INFORMATION_SCHEMA.TABLES WHE
 - platform notes: `https://raw.githubusercontent.com/Snowflake-Labs/ai-ready-data/main/skills/ai-ready-data/platforms/snowflake.md`
 
 **Requirement list and thresholds = repo profile.** Fetch `https://raw.githubusercontent.com/Snowflake-Labs/ai-ready-data/main/skills/ai-ready-data/profiles/<profile>.yaml` (`agents` or `rag`) and run **every** requirement listed under this stage, with exactly its `min` threshold – no more, no fewer. The table below mirrors the profiles; if the fetched profile differs, the profile wins. Report a requirement as `N/A` (with reason) only if its `check.md` returns NULL or the feature is unavailable – never drop it silently, never return a hard-coded 1.0/0.0. Follow the repo scoring conventions: `UPPER()` on both sides of `information_schema` filters, `NULLIF(denominator, 0)`, stable `ORDER BY` with `LIMIT` on `account_usage`. Use the inline SQL in the table below only if a file cannot be fetched or has no implementation, and say which source you used.
+
+**Offline fallback (no web access, e.g. fetch blocked in a trial account):** try the first fetch once. If it fails, do not retry further URLs in this run: take the requirement list and thresholds from the table below, use its inline SQL, and for rows that only say "use repo `check.md`" write an equivalent check from the description (value 0–1, same threshold). Tell the user once: «Quelle: eingebaute Prüfungen (GitHub nicht erreichbar)».
 Each check returns `value` 0–1 (1 = perfect). Pass if `value >= threshold`.
 
 | Requirement | agents | rag | SQL (per table/column) |
