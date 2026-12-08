@@ -26,6 +26,18 @@ SELECT 'data_freshness' AS REQUIREMENT, 'RAW_ORDERS' AS OBJEKT,
   1 AS SLA_TAGE
 FROM RAW_ORDERS;
 
+-- Dasselbe im Staging: die Pipeline (Stream + Task) läuft, transportiert aber nur den alten Bestand
+SELECT 'data_freshness' AS REQUIREMENT, 'STG_ORDERS' AS OBJEKT,
+  DATEDIFF(day, MAX(ORDER_DATE), (SELECT AS_OF_DATE FROM ACME_CONFIG)) AS TAGE_IM_RUECKSTAND,
+  1 AS SLA_TAGE
+FROM STG_ORDERS;
+
+-- Und so steht die Pipeline da: letzter Lauf je Task
+SELECT NAME AS TASK, STATE AS ZUSTAND, COMPLETED_TIME AS ENDE
+FROM TABLE(ACME_AI_READY.INFORMATION_SCHEMA.TASK_HISTORY())
+WHERE DATABASE_NAME = 'ACME_AI_READY' AND STATE <> 'SCHEDULED'
+QUALIFY ROW_NUMBER() OVER (PARTITION BY NAME ORDER BY SCHEDULED_TIME DESC) = 1;
+
 -- ---------------------------------------------------------------------
 -- 2 · Compliant
 -- ---------------------------------------------------------------------
@@ -41,13 +53,19 @@ SELECT OBJECT_NAME, COLUMN_NAME, TAG_NAME, TAG_VALUE
 FROM TABLE(ACME_AI_READY.INFORMATION_SCHEMA.TAG_REFERENCES_ALL_COLUMNS('ACME_AI_READY.LAB.RAW_CUSTOMERS', 'table'));
 
 -- ---------------------------------------------------------------------
--- 3 · Ausblick: Clean (läuft in der Pause im Gesamt-Skill)
+-- 3 · Ausblick: Clean (prüft der Gesamt-Skill vor der Mittagspause)
 -- ---------------------------------------------------------------------
 -- uniqueness: Anteil eindeutiger Bestellnummern (Schwelle 0.99)
 SELECT 'uniqueness' AS REQUIREMENT, 'RAW_ORDERS' AS OBJEKT,
   COUNT(DISTINCT ORDER_ID) / NULLIF(COUNT(*), 0) AS WERT, 0.99 AS SCHWELLE,
   COUNT(*) - COUNT(DISTINCT ORDER_ID) AS BEFUNDE
 FROM RAW_ORDERS;
+
+-- Dasselbe im Staging: der Lade-Task übernimmt die Duplikate unverändert
+SELECT 'uniqueness' AS REQUIREMENT, 'STG_ORDERS' AS OBJEKT,
+  COUNT(DISTINCT ORDER_ID) / NULLIF(COUNT(*), 0) AS WERT, 0.99 AS SCHWELLE,
+  COUNT(*) - COUNT(DISTINCT ORDER_ID) AS BEFUNDE
+FROM STG_ORDERS;
 
 -- data_completeness: Anteil Bestellungen mit Betrag (Schwelle 0.99)
 SELECT 'data_completeness' AS REQUIREMENT, 'RAW_ORDERS.AMT' AS OBJEKT,

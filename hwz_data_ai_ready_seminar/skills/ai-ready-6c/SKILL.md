@@ -14,8 +14,8 @@ All user-facing output is **German (Swiss, `ss`, address «ihr»)**. Keep the C 
 ### Step 1: Scope (one question block)
 Ask only what is not already given:
 - database + schema (lab default: `ACME_AI_READY.LAB`)
-- tables (profile `agents`). Lab default: `RAW_ORDERS`, `RAW_CUSTOMERS`, `RAW_PRODUCTS`.
-- phase: `vorher` (raw objects) or `nachher` (data product: `GOLD_ORDERS`)
+- tables (profile `agents`). Lab default: raw `RAW_ORDERS`, `RAW_CUSTOMERS`, `RAW_PRODUCTS` and staging `STG_ORDERS`, `STG_CUSTOMERS`, `STG_SALES_DAILY` (loaded by stream + tasks). Write the real table name to `OBJEKT` so the scorecard can split raw vs. staging.
+- phase: `vorher` (raw and staging objects) or `nachher` (data product: `GOLD_ORDERS`)
 - which C: `alle` (default) or `restliche` (the user says «nur die restlichen C», «was noch fehlt»). For `restliche`, find the Cs already checked in this phase and skip them:
   ```sql
   SELECT DISTINCT C FROM {db}.{schema}.AI_READY_RESULTS WHERE PHASE = '{phase}';
@@ -42,7 +42,7 @@ Skill files: `.snowflake/cortex/skills/<skill>/SKILL.md` (Snowsight workspace, u
 - After each factor print one progress line, e.g. «✓ Clean geprüft – 3 Befunde».
 - Keep AI-function checks on samples (≤ 200 rows) to keep cost low.
 - Never change data or metadata in this skill.
-- **Same checks as the repo:** each factor runs exactly the requirements and `min` thresholds of the repo profile `profiles/agents.yaml` with the SQL from `requirements/<key>/snowflake/check.md`. Before the scorecard, verify completeness: every requirement of `profiles/agents.yaml` has a row in `AI_READY_RESULTS` for this `RUN_ID` (value, or `N/A` with reason). List any missing one instead of hiding it.
+- **Same checks as the repo:** each factor runs exactly the requirements and `min` thresholds of the repo profile `profiles/agents.yaml` (local copy in this skill folder: `profiles/agents.yaml`) with the SQL from `requirements/<key>/snowflake/check.md`. Before the scorecard, verify completeness: every requirement of `profiles/agents.yaml` has a row in `AI_READY_RESULTS` for this `RUN_ID` (value, or `N/A` with reason). List any missing one instead of hiding it.
 
 ### Step 3: Scorecard (German)
 The scorecard always covers all six C: for each C it takes the latest run of this phase (from this skill or an earlier single-C skill).

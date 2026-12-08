@@ -4,7 +4,7 @@
 -- Entfernt alles, was ACME_Setup.sql und die drei Praxisteile anlegen:
 --   Agent-Einträge in CoWork, den Agenten ACME_ASSISTENT (auch falls er in
 --   SNOWFLAKE_INTELLIGENCE.AGENTS liegt), die Datenbank ACME_AI_READY
---   (Tabellen, Gold-Tabelle, Semantic View, Masking Policy, Tags),
+--   (Tabellen, Staging-Tabellen, Stream, Task-Graph, Gold-Tabelle, Semantic View, Masking Policy, Tags),
 --   das Warehouse ACME_LAB_WH und die Rollen ACME_ANALYST und ACME_PII.
 --
 -- Funktioniert in jedem Account (Trial, Demo, eigener): der Name des
@@ -18,6 +18,7 @@
 USE ROLE ACCOUNTADMIN;
 
 -- 1 · ACME-Agent aus allen CoWork-Objekten lösen und löschen
+EXECUTE IMMEDIATE $$
 DECLARE
   agents ARRAY DEFAULT ARRAY_CONSTRUCT(
     'ACME_AI_READY.LAB.ACME_ASSISTENT',
@@ -78,8 +79,16 @@ BEGIN
 
   RETURN IFF(log = '', 'CoWork: kein ACME-Agent eingetragen', 'CoWork: ' || log);
 END;
+$$;
 
--- 2 · Lab-Datenbank mit allem Inhalt
+-- 2 · Task-Graph anhalten, dann Lab-Datenbank mit allem Inhalt löschen
+EXECUTE IMMEDIATE $$
+BEGIN
+  ALTER TASK IF EXISTS ACME_AI_READY.LAB.TSK_LOAD_STG_ORDERS SUSPEND;
+EXCEPTION
+  WHEN OTHER THEN NULL;
+END;
+$$;
 DROP DATABASE IF EXISTS ACME_AI_READY;
 
 -- 3 · Warehouse und Rollen

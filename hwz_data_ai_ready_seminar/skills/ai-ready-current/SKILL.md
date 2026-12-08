@@ -26,14 +26,14 @@ CREATE TABLE IF NOT EXISTS {db}.{schema}.AI_READY_RESULTS (
   CHECKED_AT TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP());
 ```
 - One row per requirement × object. `RUN_ID` = value passed by the caller, else `'{C}-' || TO_CHAR(CURRENT_TIMESTAMP(), 'YYYYMMDD-HH24MISS')`.
-- `PHASE` = `'vorher'` (raw objects) or `'nachher'` (data products after remediation).
+- `PHASE` = `'vorher'` (raw objects `RAW_*` and staging objects `STG_*` of the existing pipeline) or `'nachher'` (data products after remediation).
 - `BEFUNDE` = number of offending rows/columns (0 if passed); `DETAIL` = one German sentence with the business impact.
 - `FIX_TYPE` for every failed row:
   - `verbessern` – metadata/governance on existing objects, no new data object: comments, PK/FK constraints, tags, masking/row policies, grants, change tracking.
-  - `pipeline` – needs a new data product next to the raw data: typed/deduplicated view or dynamic table, semantic view.
+  - `pipeline` – needs a new data product on top of the staging layer: typed/deduplicated view or dynamic table, semantic view.
 
-**Lab objects (ACME_AI_READY.LAB)** – when remediating, use exactly these names so the notebook checks work:
-`GOLD_ORDERS`, `SV_ACME_SALES`.
+**Lab objects (ACME_AI_READY.LAB)** – raw `RAW_ORDERS`, `RAW_ORDERS_DELTA`, `RAW_CUSTOMERS`, `RAW_PRODUCTS`, `CUSTOMER_ID_MAP`; staging `STG_ORDERS`, `STG_CUSTOMERS`, `STG_SALES_DAILY` (loaded by stream `STR_RAW_ORDERS` and the task graph `TSK_LOAD_STG_ORDERS` → `TSK_LOAD_STG_CUSTOMERS` → `TSK_AGG_DAILY`; check them like any table, but never alter the stream or tasks). Write the real table name to `OBJEKT`. When remediating, use exactly these names so the notebook checks work:
+`GOLD_ORDERS` (built on `STG_ORDERS`), `SV_ACME_SALES`.
 
 ## Workflow
 
@@ -49,7 +49,7 @@ Ask: database + schema, profile, the date column per table, the freshness SLA (d
 - fix (Step 4): same path, `fix.md`
 - platform notes: `https://raw.githubusercontent.com/Snowflake-Labs/ai-ready-data/main/skills/ai-ready-data/platforms/snowflake.md`
 
-**Requirement list and thresholds = repo profile.** Fetch `https://raw.githubusercontent.com/Snowflake-Labs/ai-ready-data/main/skills/ai-ready-data/profiles/agents.yaml` and run **every** requirement listed under this stage, with exactly its `min` threshold – no more, no fewer. The table below mirrors the profile; if the fetched profile differs, the profile wins. Report a requirement as `N/A` (with reason) only if its `check.md` returns NULL or the feature is unavailable – never drop it silently, never return a hard-coded 1.0/0.0. Follow the repo scoring conventions: `UPPER()` on both sides of `information_schema` filters, `NULLIF(denominator, 0)`, stable `ORDER BY` with `LIMIT` on `account_usage`. Use the inline SQL in the table below only if a file cannot be fetched or has no implementation, and say which source you used.
+**Requirement list and thresholds = repo profile.** Read the local profile `../ai-ready-6c/profiles/agents.yaml` (in a Snowsight workspace: `.snowflake/cortex/skills/ai-ready-6c/profiles/agents.yaml`, a copy of the repo file); only if it is missing, fetch `https://raw.githubusercontent.com/Snowflake-Labs/ai-ready-data/main/skills/ai-ready-data/profiles/agents.yaml`. Run **every** requirement listed under this stage, with exactly its `min` threshold – no more, no fewer. The table below mirrors the profile; if the fetched profile differs, the profile wins. Report a requirement as `N/A` (with reason) only if its `check.md` returns NULL or the feature is unavailable – never drop it silently, never return a hard-coded 1.0/0.0. Follow the repo scoring conventions: `UPPER()` on both sides of `information_schema` filters, `NULLIF(denominator, 0)`, stable `ORDER BY` with `LIMIT` on `account_usage`. Use the inline SQL in the table below only if a file cannot be fetched or has no implementation, and say which source you used.
 
 **Offline fallback (no web access, e.g. fetch blocked in a trial account):** try the first fetch once. If it fails, do not retry further URLs in this run: take the requirement list and thresholds from the table below, use its inline SQL, and for rows that only say "use repo `check.md`" write an equivalent check from the description (value 0–1, same threshold). Tell the user once: «Quelle: eingebaute Prüfungen (GitHub nicht erreichbar)».
 

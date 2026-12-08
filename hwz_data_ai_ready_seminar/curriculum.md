@@ -90,7 +90,8 @@ Konzeptionell bleiben. Produkt-UI nur zur Illustration.
 **Folienzuordnung:** `slides/HWZ_Seminar_AI_Data_Readiness.pptx`. Pro Block Theorie, dann Trennfolie Demo/Lab. Prüfungen sitzen **auf einer Schicht** und sind nach strukturiert/unstrukturiert getrennt.
 
 **Praxis zu Block 1 (Lab 1 – 6 C prüfen und verbessern):**
-- Zwei einzelne Skills auf den Rohtabellen ausführen (`/ai-ready-current` auf `RAW_ORDERS`, `/ai-ready-compliant` auf `RAW_CUSTOMERS`), danach die restlichen Cs mit `/ai-ready-6c` prüfen → Scorecard + Massnahmenliste (**Verbessern** / **Pipeline**).
+- Ausgangslage: Rohdaten `RAW_*` und eine bestehende Pipeline des Data-Engineering-Teams (Stream `STR_RAW_ORDERS`, Task-Graph → Staging `STG_ORDERS`, `STG_CUSTOMERS`, `STG_SALES_DAILY`) inkl. Lineage. Leitfrage: ist «durch eine Pipeline gelaufen» dasselbe wie «AI-ready»?
+- Gemeinsam zwei einzelne Skills auf Rohdaten und Staging ausführen (`/ai-ready-current` auf `RAW_ORDERS` + `STG_ORDERS`, `/ai-ready-compliant` auf `RAW_CUSTOMERS` + `STG_CUSTOMERS`), danach die restlichen Cs mit `/ai-ready-6c` prüfen, **vor der Mittagspause abgeschlossen** → Scorecard je Schicht + Massnahmenliste (**Verbessern** / **Pipeline**). Im Staging ist nur Consumable gelöst.
 - Kontrolle: Müller Bau AG steht in den Rohdaten nur auf Rang 3.
 - Massnahmen vom Typ **Verbessern** per Coding Agent umsetzen (ohne neue Tabellen): Spaltenbeschreibungen, Primärschlüssel, PII-Tag und Maskierung `MASK_PII` für E-Mail/Telefon (als Rolle `ACME_ANALYST` testen). Checkpoint: `ACME_CHECKPOINT('PHASE_1')` / `'PHASE_2'`.
 
@@ -108,7 +109,7 @@ Kurz halten. Die 6 Cs sind bekannt; in diesem Block geht es darum, «wie eine Pl
 2. **Consumption-ready Tables** – für Analysten gedacht, schnell, aktuell, tatsächlich genutzt. Der Grossteil der analytischen Abfragen sollte hier landen, nicht auf Raw-/Pipeline-Tabellen. Entspricht Clean + Consumable + Current.
 3. **Semantic Views als semantischer Vertrag für KI** – Primärschlüssel, Beziehungen, Metriken, Beschreibungen, verifizierte Beispielfragen. Entspricht Contextual. Qualitätssignale aus dem AI Readiness Score (ohne den Nachmittag in einen Produktworkshop zu verwandeln).
 4. **Coding Agent in natürlicher Sprache** – Cortex Code / Skills als Weg, wie Nicht-Entwickler Pipelines und Semantik spezifizieren. Skills kodieren wiederholbare «mach das AI-ready»-Workflows (Scan / Assess / Remediate).
-5. **Heutiger Bauweg** – vorbereitete Daten aus Lab 1 → Pipeline (Datenprodukt `GOLD_ORDERS` als Dynamic Table) → Semantic View (`SV_ACME_SALES`) → Agent (`ACME_ASSISTENT`). Dieselbe ACME-Frage wie in Block 1.
+5. **Heutiger Bauweg** – Rohdaten und bestehende Task-Pipeline (Staging) aus Lab 1 → zweite Pipeline (Datenprodukt `GOLD_ORDERS` als Dynamic Table) → Semantic View (`SV_ACME_SALES`) → Agent (`ACME_ASSISTENT`). Dieselbe ACME-Frage wie in Block 1.
 
 ### Demo der Dozierenden (10:25–11:00, ca. 30 Min. + 5 Min. Puffer)
 
@@ -120,18 +121,18 @@ Kurz halten. Die 6 Cs sind bekannt; in diesem Block geht es darum, «wie eine Pl
 
 ## Lab 2 – Pipeline und Semantic View (11:00–12:00)
 
-Praxis zu Block 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Kein SQL: Der Coding Agent baut Pipeline(s) und Semantic View auf den vorbereiteten Daten aus Lab 1.
+Praxis zu Block 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Kein SQL: Der Coding Agent baut eine zweite Pipeline (Datenprodukt) auf dem Staging aus Lab 1 und darauf die Semantic View.
 
 | Schritt | Min. | Wer baut | Inhalt |
 | --- | --- | --- | --- |
-| 2a Pipeline (Datenprodukt) | 18 | **Coding Agent** | Dynamic Table `GOLD_ORDERS` aus den vorbereiteten Daten (`RAW_ORDERS` + `RAW_ORDERS_DELTA`) bauen (Duplikate, Typisierung, Nachlieferung, `CUSTOMER_ID_MAP`, vereinheitlichte Regionen, ohne PII) |
-| 2b Kontrolle Datenprodukt | 5 | **Coding Agent** | Kontrolle: Müller Bau AG jetzt Rang 1 (vorher Rang 3); Lineage (Correlated) und Refresh History (Current) prüfen |
+| 2a Pipeline (Datenprodukt) | 18 | **Coding Agent** | Dynamic Table `GOLD_ORDERS` auf dem Staging (`STG_ORDERS` + `RAW_ORDERS_DELTA`, `STG_CUSTOMERS`) bauen (Duplikate, Nachlieferung, `CUSTOMER_ID_MAP`, vereinheitlichte Regionen, ohne PII) |
+| 2b Kontrolle Datenprodukt | 5 | **Coding Agent** | Kontrolle: Müller Bau AG jetzt Rang 1 (vorher Rang 3); Lineage über beide Pipelines (Rohdaten → Stream/Tasks → Staging → Dynamic Table, Correlated), Refresh History (Current), 6 C vorher/nachher |
 | 2c Semantic View | 15 | **Coding Agent** | `SV_ACME_SALES` auf `GOLD_ORDERS` erstellen: Kennzahlen (Umsatz, Anzahl Bestellungen, durchschnittlicher Bestellwert), Dimensionen, deutsche Synonyme und drei verifizierte Fragen |
 | 2d Testfrage + Lernkontrolle | 7 | **Coding Agent** | Testfrage in natürlicher Sprache über `SV_ACME_SALES` («Umsatz ACME Turbo X im Verkaufsgebiet Ost») |
 
-**Debrief (10 Min.):** Die Pipeline löst Clean, Current, Correlated und Consumable; die Semantic View liefert Contextual.
+**Debrief (10 Min.):** Die bestehende Task-Pipeline löste nur Consumable; das Datenprodukt löst Clean, Current und Correlated; die Semantic View liefert Contextual.
 
-**Lernkontrolle:** Die Teilnehmenden haben aus den vorbereiteten Rohdaten ein Datenprodukt (`GOLD_ORDERS`) und darauf eine Semantic View (`SV_ACME_SALES`) gebaut und können die zwei Snowflake-Hebel benennen (Consumption-ready Table + Semantic View).
+**Lernkontrolle:** Die Teilnehmenden haben auf dem Staging der bestehenden Pipeline ein Datenprodukt (`GOLD_ORDERS`) und darauf eine Semantic View (`SV_ACME_SALES`) gebaut, können die Lineage lesen und können die zwei Snowflake-Hebel benennen (Consumption-ready Table + Semantic View).
 
 **Mittag (12:00–13:00):** Wer nicht fertig wurde, führt den Checkpoint vor Lab 3 aus (`ACME_CHECKPOINT('VOR_LAB3')` – Gold-Tabelle und Semantic View bereit).
 
@@ -209,7 +210,7 @@ Praxis zu Block 3. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Die Teilneh
 | Interaktive Framework-Seite | DE | `framework.html` – Schichten anklicken, 6 Cs filtern, strukturiert vs. unstrukturiert |
 | Lab-Anleitung Blöcke 2–3 | DE | Klickpfad / Prompts; kein Code nötig |
 | Demo-Skript der Dozierenden | DE | Zeitlich getaktet; inkl. «Vorher-/Nachher»-Fragen |
-| Lab-Account + ACME-Umgebung | – | `lab/ACME_Setup.sql`, vor dem Seminar ausgeführt; eine DB, ein Schema; unaufgeräumter Startzustand mit Mängeln in allen 6 Cs |
+| Lab-Account + ACME-Umgebung | – | `lab/ACME_Setup.sql`, vor dem Seminar ausgeführt; eine DB, ein Schema; unaufgeräumter Startzustand mit Mängeln in allen 6 Cs, plus bestehende Pipeline (Stream, Task-Graph, Staging-Tabellen) für die Lineage |
 
 Wiley-Paper: Publisher-Kriterien nur aus dem Volltext (PDF oder DOI) in den Onepager übernehmen, nicht aus dem Abstract.
 

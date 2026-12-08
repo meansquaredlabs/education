@@ -3,13 +3,16 @@
 -- =====================================================================
 -- Ausführen (Schritt für Schritt im README.md):
 --   Dieses Skript in eine SQL-Datei im Workspace kopieren, Rolle ACCOUNTADMIN,
---   «Run All». Dauer ca. 1 Minute. Die letzte Zeile muss melden:
+--   «Run All». Dauer ca. 2 Minuten (wartet auf den ersten Lauf der Pipeline). Die letzte Zeile muss melden:
 --   «OK – ACME_AI_READY.LAB ist bereit für Lab 1».
 --   Erneutes «Run All» setzt alles zurück.
 --
 -- Was entsteht (alles in ACME_AI_READY.LAB, Warehouse ACME_LAB_WH XS):
 --   Rohdaten: RAW_ORDERS, RAW_ORDERS_DELTA, RAW_CUSTOMERS, RAW_PRODUCTS, CUSTOMER_ID_MAP
 --   -> alles bereit für die 6-C-Prüfung, jedes C findet Mängel
+--   Engineering-Schicht: STG_ORDERS, STG_CUSTOMERS, STG_SALES_DAILY, geladen von
+--   Stream STR_RAW_ORDERS und Task-Graph TSK_LOAD_STG_ORDERS -> TSK_LOAD_STG_CUSTOMERS -> TSK_AGG_DAILY
+--   (Lineage in Snowsight; Task-Lineage erscheint mit bis zu ca. 3 Std. Verzögerung -> Setup am Vorabend)
 --   AI_READY_RESULTS (leer, hier schreiben die Skills hinein), ACME_EVAL_SET (Lab 3)
 --   Prozedur ACME_STATUS() meldet, ob das Lab bereit ist
 --   Prozedur ACME_CHECKPOINT('PHASE_1'..'PHASE_4' | 'VOR_LAB3') für alle, die aufholen müssen
@@ -74,14 +77,15 @@ b AS (
                     'Mia','David','Elena','Reto','Sandra','Urs','Petra','Beat','Carla','Fabio') AS FN,
     ARRAY_CONSTRUCT('Bau','Holzbau','Elektro','Sanitär','Gartenbau','Malerei','Metallbau','Haustechnik') AS BR
   FROM g)
+-- Namen eindeutig: B2B Branche für Nr. 1–20 um eins verschoben, B2C Nachname pro 20er-Block verschoben
 SELECT N AS CUST_NO,
   CASE WHEN N = 17 THEN 'Müller Bau AG'
-       WHEN SEGMENT = 'B2B' THEN GET(LN, MOD(N, 20))::STRING || ' ' || GET(BR, MOD(N, 8))::STRING || IFF(MOD(N,3)=0,' GmbH',' AG')
-       ELSE GET(FN, MOD(N * 7, 20))::STRING || ' ' || GET(LN, MOD(N * 3, 20))::STRING END AS NAME,
+       WHEN SEGMENT = 'B2B' THEN GET(LN, MOD(N, 20))::STRING || ' ' || GET(BR, MOD(N + IFF(N <= 20, 1, 0), 8))::STRING || IFF(MOD(N,3)=0,' GmbH',' AG')
+       ELSE GET(FN, MOD(N * 7, 20))::STRING || ' ' || GET(LN, MOD(N * 3 + FLOOR(N / 20), 20))::STRING END AS NAME,
   CASE REG_IDX WHEN 0 THEN IFF(MOD(N, 9) = 0, 'nord', 'Nord') WHEN 1 THEN IFF(MOD(N, 9) = 0, 'Sued', 'Süd')
     WHEN 2 THEN IFF(MOD(N, 5) = 0, 'Osten', 'Ost') ELSE IFF(MOD(N, 9) = 0, 'WEST ', 'West') END AS REGION,
   SEGMENT AS SEG,
-  LOWER(REPLACE(REPLACE(REPLACE(CASE WHEN N = 17 THEN 'info.muellerbau' ELSE GET(FN, MOD(N * 7, 20))::STRING || '.' || GET(LN, MOD(N * 3, 20))::STRING END,'ü','ue'),'ä','ae'),' ','')) || '@example.ch' AS EMAIL,
+  LOWER(REPLACE(REPLACE(REPLACE(CASE WHEN N = 17 THEN 'info.muellerbau' ELSE GET(FN, MOD(N * 7, 20))::STRING || '.' || GET(LN, MOD(N * 3 + FLOOR(N / 20), 20))::STRING END,'ü','ue'),'ä','ae'),' ','')) || '@example.ch' AS EMAIL,
   '+41 79 ' || LPAD(MOD(ABS(HASH(N, 'tel')), 900) + 100, 3, '0') || ' ' || LPAD(MOD(ABS(HASH(N, 'tel2')), 9000) + 1000, 4, '0') AS PHONE
 FROM b;
 GRANT SELECT ON TABLE ACME_AI_READY.LAB.RAW_CUSTOMERS TO ROLE ACME_ANALYST;
@@ -121,9 +125,11 @@ SELECT ORDER_ID, IFF(CUSTOMER_ID = 17 AND RN_M <= 30, 9017, CUSTOMER_ID) AS CUST
        ELSE TO_CHAR(ORDER_DATE, 'MM/DD/YYYY') END AS DT,
   IS_RETURNED AS RET
 FROM base;
--- 25 Duplikate (Konkurrenten von Müller Bau, grosse Bestellungen)
-INSERT INTO RAW_ORDERS SELECT * FROM RAW_ORDERS WHERE CUST_NO IN (55, 40)
-  ORDER BY TRY_TO_NUMBER(REPLACE(REPLACE(AMT,'CHF ',''),',','.'),12,2) DESC LIMIT 25;
+-- 25 Duplikate (Konkurrenten von Müller Bau, grosse Bestellungen): fest 12 bei Kunde 40, 13 bei Kunde 55,
+-- damit beide in jedem Account vor der Müller Bau AG liegen (Rang 3 in den Rohdaten)
+INSERT INTO RAW_ORDERS SELECT ORDER_ID, CUST_NO, PROD_ID, QTY, AMT, DT, RET FROM RAW_ORDERS WHERE CUST_NO IN (55, 40)
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY CUST_NO
+    ORDER BY TRY_TO_NUMBER(REPLACE(REPLACE(AMT,'CHF ',''),',','.'),12,2) DESC, ORDER_ID) <= IFF(CUST_NO = 40, 12, 13);
 -- 40 Zeilen ohne Betrag, 15 mit negativer Menge
 INSERT INTO RAW_ORDERS SELECT 900000 + SEQ4(), 1 + MOD(SEQ4() * 13, 200), 'P' || LPAD(1 + MOD(SEQ4(), 20), 2, '0'), 1, NULL,
   TO_CHAR(DATEADD(day, -100 - SEQ4(), $AS_OF), 'YYYY-MM-DD'), FALSE FROM TABLE(GENERATOR(ROWCOUNT => 40));
@@ -189,6 +195,96 @@ SELECT COUNT(*) AS ANZAHL_BESTELLUNGEN, SUM(AMOUNT_CHF) AS UMSATZ_CHF FROM GT_OR
 DROP TABLE GT_ORDERS;
 
 -- =====================================================================
+-- Engineering-Schicht: bestehende Pipeline aus Stream und Tasks (Lineage)
+--   RAW_ORDERS -> Stream STR_RAW_ORDERS -> Task TSK_LOAD_STG_ORDERS -> STG_ORDERS
+--   RAW_CUSTOMERS -> Task TSK_LOAD_STG_CUSTOMERS -> STG_CUSTOMERS
+--   STG_ORDERS + STG_CUSTOMERS -> Task TSK_AGG_DAILY -> STG_SALES_DAILY
+-- Bewusst nur halb fertig: Datum und Betrag sind typisiert (Consumable),
+-- aber Duplikate, fehlende Beträge, negative Mengen, Altnummern, Regionsnamen,
+-- Personendaten und die letzten 40 Tage sind noch wie in den Rohdaten.
+-- =====================================================================
+CREATE TABLE STG_ORDERS (
+  ORDER_ID NUMBER, CUST_NO NUMBER, PROD_ID VARCHAR, QTY NUMBER,
+  ORDER_DATE DATE, AMOUNT_CHF NUMBER(12,2), IS_RETURNED BOOLEAN,
+  LOADED_AT TIMESTAMP_LTZ)
+  COMMENT = 'Staging: Bestellungen typisiert (Datum, Betrag), geladen per Stream und Task';
+CREATE TABLE STG_CUSTOMERS (
+  CUST_NO NUMBER, NAME VARCHAR, REGION VARCHAR, SEG VARCHAR, EMAIL VARCHAR, PHONE VARCHAR,
+  LOADED_AT TIMESTAMP_LTZ)
+  COMMENT = 'Staging: Kundenstamm, täglich vollständig neu geladen';
+CREATE TABLE STG_SALES_DAILY (
+  ORDER_DATE DATE, PROD_ID VARCHAR, REGION VARCHAR, ORDERS NUMBER, AMOUNT_CHF NUMBER(14,2),
+  LOADED_AT TIMESTAMP_LTZ)
+  COMMENT = 'Staging: Tagesumsatz pro Produkt und Region (aus STG_ORDERS und STG_CUSTOMERS)';
+GRANT SELECT ON TABLE STG_ORDERS TO ROLE ACME_ANALYST;
+GRANT SELECT ON TABLE STG_CUSTOMERS TO ROLE ACME_ANALYST;
+GRANT SELECT ON TABLE STG_SALES_DAILY TO ROLE ACME_ANALYST;
+
+-- Stream mit Anfangsbestand, damit der erste Task-Lauf alle Rohdaten übernimmt
+CREATE STREAM STR_RAW_ORDERS ON TABLE RAW_ORDERS SHOW_INITIAL_ROWS = TRUE
+  COMMENT = 'Neue Bestellungen in RAW_ORDERS für den Lade-Task';
+
+CREATE TASK TSK_LOAD_STG_ORDERS
+  WAREHOUSE = ACME_LAB_WH
+  SCHEDULE = '60 MINUTE'
+  COMMENT = 'Lädt neue Bestellungen aus dem Stream nach STG_ORDERS (nur wenn Daten da sind)'
+  WHEN SYSTEM$STREAM_HAS_DATA('ACME_AI_READY.LAB.STR_RAW_ORDERS')
+AS
+  INSERT INTO ACME_AI_READY.LAB.STG_ORDERS
+  SELECT ORDER_ID, CUST_NO, PROD_ID, QTY,
+    COALESCE(TRY_TO_DATE(DT, 'YYYY-MM-DD'), TRY_TO_DATE(DT, 'DD.MM.YYYY'), TRY_TO_DATE(DT, 'MM/DD/YYYY')),
+    TRY_TO_NUMBER(REPLACE(REPLACE(AMT, 'CHF ', ''), ',', '.'), 12, 2),
+    RET, CURRENT_TIMESTAMP()
+  FROM ACME_AI_READY.LAB.STR_RAW_ORDERS
+  WHERE METADATA$ACTION = 'INSERT';
+
+CREATE TASK TSK_LOAD_STG_CUSTOMERS
+  WAREHOUSE = ACME_LAB_WH
+  COMMENT = 'Lädt den Kundenstamm vollständig neu nach STG_CUSTOMERS'
+  AFTER TSK_LOAD_STG_ORDERS
+AS
+  INSERT OVERWRITE INTO ACME_AI_READY.LAB.STG_CUSTOMERS
+  SELECT CUST_NO, TRIM(NAME), REGION, SEG, EMAIL, PHONE, CURRENT_TIMESTAMP()
+  FROM ACME_AI_READY.LAB.RAW_CUSTOMERS;
+
+CREATE TASK TSK_AGG_DAILY
+  WAREHOUSE = ACME_LAB_WH
+  COMMENT = 'Berechnet den Tagesumsatz pro Produkt und Region nach STG_SALES_DAILY'
+  AFTER TSK_LOAD_STG_CUSTOMERS
+AS
+  INSERT OVERWRITE INTO ACME_AI_READY.LAB.STG_SALES_DAILY
+  SELECT o.ORDER_DATE, o.PROD_ID, c.REGION, COUNT(*), SUM(o.AMOUNT_CHF), CURRENT_TIMESTAMP()
+  FROM ACME_AI_READY.LAB.STG_ORDERS o
+  LEFT JOIN ACME_AI_READY.LAB.STG_CUSTOMERS c ON c.CUST_NO = o.CUST_NO
+  GROUP BY o.ORDER_DATE, o.PROD_ID, c.REGION;
+
+-- Task-Graph einmal ausführen, auf das Ende warten, dann einschalten.
+-- Danach prüft der Root-Task stündlich den Stream; ohne neue Daten startet er nicht.
+EXECUTE IMMEDIATE $$
+DECLARE
+  n_done NUMBER DEFAULT 0;
+  n_fail NUMBER DEFAULT 0;
+  i NUMBER DEFAULT 0;
+BEGIN
+  ALTER TASK ACME_AI_READY.LAB.TSK_AGG_DAILY RESUME;
+  ALTER TASK ACME_AI_READY.LAB.TSK_LOAD_STG_CUSTOMERS RESUME;
+  EXECUTE TASK ACME_AI_READY.LAB.TSK_LOAD_STG_ORDERS;
+  WHILE (i < 36) DO
+    CALL SYSTEM$WAIT(5);
+    SELECT COUNT_IF(STATE = 'SUCCEEDED'), COUNT_IF(STATE IN ('FAILED', 'CANCELLED')) INTO :n_done, :n_fail
+      FROM TABLE(ACME_AI_READY.INFORMATION_SCHEMA.TASK_HISTORY(TASK_NAME => 'TSK_AGG_DAILY'));
+    IF (n_done > 0 OR n_fail > 0) THEN
+      BREAK;
+    END IF;
+    i := i + 1;
+  END WHILE;
+  ALTER TASK ACME_AI_READY.LAB.TSK_LOAD_STG_ORDERS RESUME;
+  RETURN IFF(n_done > 0, 'Pipeline gelaufen: STG_ORDERS, STG_CUSTOMERS, STG_SALES_DAILY',
+                         'WARNUNG – Pipeline nicht fertig, Status mit SHOW TASKS prüfen');
+END;
+$$;
+
+-- =====================================================================
 -- Referenz-Prüfungen und Aufholen: ACME_CHECKPOINT(phase)
 --   PHASE_1  Referenz-6-C-Prüfung (vorher) in AI_READY_RESULTS
 --   PHASE_2  Verbessern: Beschreibungen, Schlüssel, Tags, Maskierung
@@ -198,18 +294,37 @@ DROP TABLE GT_ORDERS;
 -- =====================================================================
 CREATE OR REPLACE PROCEDURE ACME_CHECKS(P_PHASE VARCHAR)
 RETURNS VARCHAR LANGUAGE SQL
-COMMENT = 'Referenz-6-C-Prüfung (Rohdaten, Lab 1) in AI_READY_RESULTS'
+COMMENT = 'Referenz-6-C-Prüfung: vorher = Rohdaten und Staging (Lab 1), nachher = Datenprodukt GOLD_ORDERS (Lab 2)'
 EXECUTE AS CALLER
 AS
 $$
 DECLARE
   run_id VARCHAR DEFAULT 'REFERENZ-' || :P_PHASE || '-' || TO_CHAR(CURRENT_TIMESTAMP(), 'YYYYMMDD-HH24MISS');
-  n_masked NUMBER DEFAULT 0;
+  n_masked_raw NUMBER DEFAULT 0;
+  n_masked_stg NUMBER DEFAULT 0;
 BEGIN
   USE SCHEMA ACME_AI_READY.LAB;
-  SELECT COUNT(*) INTO :n_masked FROM TABLE(ACME_AI_READY.INFORMATION_SCHEMA.POLICY_REFERENCES(REF_ENTITY_NAME => 'ACME_AI_READY.LAB.RAW_CUSTOMERS', REF_ENTITY_DOMAIN => 'table'));
+  IF (LOWER(:P_PHASE) = 'nachher') THEN
+    INSERT INTO AI_READY_RESULTS (RUN_ID, PHASE, C, DATENART, REQUIREMENT, OBJEKT, BEFUNDE, PASSED, DETAIL, FIX_TYPE)
+    SELECT :run_id, 'nachher', C, 'strukturiert', REQUIREMENT, 'GOLD_ORDERS', BEFUNDE, BEFUNDE = 0, DETAIL, IFF(BEFUNDE = 0, NULL, 'pipeline') FROM (
+     SELECT 'Clean' C, 'uniqueness' REQUIREMENT, (SELECT COUNT(*) - COUNT(DISTINCT ORDER_ID) FROM GOLD_ORDERS) BEFUNDE, 'Doppelte Bestellnummern' DETAIL
+     UNION ALL SELECT 'Clean','data_completeness', (SELECT COUNT_IF(AMOUNT_CHF IS NULL) FROM GOLD_ORDERS), 'Bestellungen ohne Betrag'
+     UNION ALL SELECT 'Clean','value_range_validity', (SELECT COUNT_IF(QUANTITY <= 0) FROM GOLD_ORDERS), 'Mengen kleiner gleich null'
+     UNION ALL SELECT 'Clean','categorical_validity', (SELECT COUNT_IF(REGION NOT IN ('Nord','Süd','Ost','West')) FROM GOLD_ORDERS), 'Regionen ausserhalb Nord, Süd, Ost, West'
+     UNION ALL SELECT 'Contextual','semantic_documentation', (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'LAB' AND TABLE_NAME = 'GOLD_ORDERS' AND COMMENT IS NULL), 'Spalten ohne Beschreibung'
+     UNION ALL SELECT 'Consumable','native_format', (SELECT COUNT_IF(ORDER_DATE IS NULL OR AMOUNT_CHF IS NULL) FROM GOLD_ORDERS), 'Datum oder Betrag nicht typisiert'
+     UNION ALL SELECT 'Current','data_freshness', (SELECT GREATEST(DATEDIFF(day, MAX(ORDER_DATE), (SELECT AS_OF_DATE FROM ACME_CONFIG)) - 1, 0) FROM GOLD_ORDERS), 'Tage Rückstand über dem SLA von 1 Tag'
+     UNION ALL SELECT 'Correlated','referential_integrity', (SELECT COUNT(*) FROM GOLD_ORDERS g LEFT JOIN RAW_CUSTOMERS c ON c.CUST_NO = g.CUSTOMER_ID WHERE c.CUST_NO IS NULL), 'Bestellungen ohne gültigen Kunden'
+     UNION ALL SELECT 'Compliant','pii_protection', (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'LAB' AND TABLE_NAME = 'GOLD_ORDERS' AND COLUMN_NAME IN ('EMAIL','PHONE')), 'Personendaten im Datenprodukt'
+    );
+    RETURN 'Referenzprüfung nachher (GOLD_ORDERS) gespeichert: RUN_ID ' || :run_id;
+  END IF;
+
+  SELECT COUNT(*) INTO :n_masked_raw FROM TABLE(ACME_AI_READY.INFORMATION_SCHEMA.POLICY_REFERENCES(REF_ENTITY_NAME => 'ACME_AI_READY.LAB.RAW_CUSTOMERS', REF_ENTITY_DOMAIN => 'table'));
+  SELECT COUNT(*) INTO :n_masked_stg FROM TABLE(ACME_AI_READY.INFORMATION_SCHEMA.POLICY_REFERENCES(REF_ENTITY_NAME => 'ACME_AI_READY.LAB.STG_CUSTOMERS', REF_ENTITY_DOMAIN => 'table'));
   INSERT INTO AI_READY_RESULTS (RUN_ID, PHASE, C, DATENART, REQUIREMENT, OBJEKT, BEFUNDE, PASSED, DETAIL, FIX_TYPE)
   SELECT :run_id, :P_PHASE, C, DATENART, REQUIREMENT, OBJEKT, BEFUNDE, BEFUNDE = 0, DETAIL, IFF(BEFUNDE = 0, NULL, FIX_TYPE) FROM (
+   -- Rohdaten
    SELECT 'Clean' C, 'strukturiert' DATENART, 'uniqueness' REQUIREMENT, 'RAW_ORDERS' OBJEKT, (SELECT COUNT(*) - COUNT(DISTINCT ORDER_ID) FROM RAW_ORDERS) BEFUNDE, 'Doppelte Bestellnummern blähen den Umsatz einzelner Kunden auf.' DETAIL, 'pipeline' FIX_TYPE
    UNION ALL SELECT 'Clean','strukturiert','data_completeness','RAW_ORDERS', (SELECT COUNT_IF(AMT IS NULL) FROM RAW_ORDERS), 'Bestellungen ohne Betrag fehlen in jeder Umsatzzahl.', 'pipeline'
    UNION ALL SELECT 'Clean','strukturiert','value_range_validity','RAW_ORDERS', (SELECT COUNT_IF(QTY < 0) FROM RAW_ORDERS), 'Negative Mengen verfälschen Summen und Durchschnitte.', 'pipeline'
@@ -219,7 +334,18 @@ BEGIN
    UNION ALL SELECT 'Consumable','strukturiert','native_format','RAW_ORDERS', (SELECT COUNT_IF(TRY_TO_DATE(DT,'YYYY-MM-DD') IS NULL OR TRY_TO_NUMBER(AMT,12,2) IS NULL) FROM RAW_ORDERS), 'Datum und Betrag als Text in drei Formaten – kein Monatstrend berechenbar.', 'pipeline'
    UNION ALL SELECT 'Current','strukturiert','data_freshness','RAW_ORDERS', (SELECT DATEDIFF(day, MAX(COALESCE(TRY_TO_DATE(DT,'YYYY-MM-DD'), TRY_TO_DATE(DT,'DD.MM.YYYY'), TRY_TO_DATE(DT,'MM/DD/YYYY'))), (SELECT AS_OF_DATE FROM ACME_CONFIG)) FROM RAW_ORDERS), 'Die letzten Wochen fehlen – der Einbruch beim Turbo X ist kaum sichtbar.', 'pipeline'
    UNION ALL SELECT 'Correlated','strukturiert','referential_integrity','RAW_ORDERS', (SELECT COUNT(*) FROM RAW_ORDERS o LEFT JOIN RAW_CUSTOMERS c ON c.CUST_NO = o.CUST_NO WHERE c.CUST_NO IS NULL), 'Umsatz verschwindet im Join – ein Top-Kunde rutscht nach hinten.', 'pipeline'
-   UNION ALL SELECT 'Compliant','strukturiert','pii_protection','RAW_CUSTOMERS', 2 - LEAST(:n_masked, 2), 'E-Mail und Telefon im Klartext können in Agenten-Antworten landen.', 'verbessern'
+   UNION ALL SELECT 'Compliant','strukturiert','pii_protection','RAW_CUSTOMERS', 2 - LEAST(:n_masked_raw, 2), 'E-Mail und Telefon im Klartext können in Agenten-Antworten landen.', 'verbessern'
+   -- Staging (bestehende Pipeline aus Stream und Tasks)
+   UNION ALL SELECT 'Clean','strukturiert','uniqueness','STG_ORDERS', (SELECT COUNT(*) - COUNT(DISTINCT ORDER_ID) FROM STG_ORDERS), 'Der Lade-Task übernimmt Duplikate unverändert.', 'pipeline'
+   UNION ALL SELECT 'Clean','strukturiert','data_completeness','STG_ORDERS', (SELECT COUNT_IF(AMOUNT_CHF IS NULL) FROM STG_ORDERS), 'Bestellungen ohne Betrag kommen auch im Staging an.', 'pipeline'
+   UNION ALL SELECT 'Clean','strukturiert','value_range_validity','STG_ORDERS', (SELECT COUNT_IF(QTY < 0) FROM STG_ORDERS), 'Negative Mengen werden nicht gefiltert.', 'pipeline'
+   UNION ALL SELECT 'Clean','strukturiert','categorical_validity','STG_CUSTOMERS', (SELECT COUNT_IF(REGION NOT IN ('Nord','Süd','Ost','West')) FROM STG_CUSTOMERS), 'Regionsnamen werden nicht vereinheitlicht.', 'pipeline'
+   UNION ALL SELECT 'Contextual','strukturiert','semantic_documentation','STG_*', (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'LAB' AND TABLE_NAME IN ('STG_ORDERS','STG_CUSTOMERS','STG_SALES_DAILY') AND COMMENT IS NULL), 'Die Tabellen haben eine Beschreibung, die Spalten nicht.', 'verbessern'
+   UNION ALL SELECT 'Consumable','strukturiert','native_format','STG_ORDERS', (SELECT COUNT_IF(ORDER_DATE IS NULL) FROM STG_ORDERS), 'Datum und Betrag sind typisiert – das hat die Pipeline schon gelöst.', 'pipeline'
+   UNION ALL SELECT 'Current','strukturiert','data_freshness','STG_ORDERS', (SELECT DATEDIFF(day, MAX(ORDER_DATE), (SELECT AS_OF_DATE FROM ACME_CONFIG)) FROM STG_ORDERS), 'Die Pipeline läuft, transportiert aber nur den veralteten Bestand weiter.', 'pipeline'
+   UNION ALL SELECT 'Correlated','strukturiert','referential_integrity','STG_ORDERS', (SELECT COUNT(*) FROM STG_ORDERS o LEFT JOIN STG_CUSTOMERS c ON c.CUST_NO = o.CUST_NO WHERE c.CUST_NO IS NULL), 'Altnummern werden nicht umgeschlüsselt.', 'pipeline'
+   UNION ALL SELECT 'Correlated','strukturiert','lineage_completeness','STG_*', (SELECT 3 - COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'LAB' AND TABLE_NAME IN ('STG_ORDERS','STG_CUSTOMERS','STG_SALES_DAILY') AND ROW_COUNT > 0), 'Jede Staging-Tabelle wird von einem Task geladen – die Herkunft ist in der Lineage sichtbar.', 'pipeline'
+   UNION ALL SELECT 'Compliant','strukturiert','pii_protection','STG_CUSTOMERS', 2 - LEAST(:n_masked_stg, 2), 'Die Pipeline kopiert E-Mail und Telefon ungeschützt ins Staging.', 'verbessern'
   );
   RETURN 'Referenzprüfung ' || :P_PHASE || ' gespeichert: RUN_ID ' || :run_id;
 END;
@@ -279,11 +405,38 @@ BEGIN
   ALTER TABLE RAW_CUSTOMERS MODIFY COLUMN EMAIL SET TAG PII = 'email', COLUMN PHONE SET TAG PII = 'phone';
   ALTER TABLE RAW_ORDERS SET TAG DATA_OWNER = 'Leitung Verkauf';
   ALTER TABLE RAW_CUSTOMERS SET TAG DATA_OWNER = 'Leitung Verkauf';
+  -- dieselben Massnahmen auf der Staging-Schicht (bestehende Pipeline)
+  COMMENT ON COLUMN STG_ORDERS.ORDER_ID IS 'Bestellnummer (noch mit Duplikaten)';
+  COMMENT ON COLUMN STG_ORDERS.CUST_NO IS 'Kundennummer (teilweise noch Altnummern, siehe CUSTOMER_ID_MAP)';
+  COMMENT ON COLUMN STG_ORDERS.PROD_ID IS 'Produktnummer, z. B. P07 = ACME Turbo X';
+  COMMENT ON COLUMN STG_ORDERS.QTY IS 'Bestellte Menge in Stück';
+  COMMENT ON COLUMN STG_ORDERS.ORDER_DATE IS 'Bestelldatum';
+  COMMENT ON COLUMN STG_ORDERS.AMOUNT_CHF IS 'Bestellwert in CHF ohne MWST';
+  COMMENT ON COLUMN STG_ORDERS.IS_RETURNED IS 'TRUE, wenn die Bestellung retourniert wurde';
+  COMMENT ON COLUMN STG_ORDERS.LOADED_AT IS 'Ladezeitpunkt durch den Task TSK_LOAD_STG_ORDERS';
+  COMMENT ON COLUMN STG_CUSTOMERS.CUST_NO IS 'Kundennummer';
+  COMMENT ON COLUMN STG_CUSTOMERS.NAME IS 'Firmen- oder Personenname';
+  COMMENT ON COLUMN STG_CUSTOMERS.REGION IS 'Verkaufsregion: Nord, Süd, Ost, West (Schreibweise uneinheitlich)';
+  COMMENT ON COLUMN STG_CUSTOMERS.SEG IS 'B2B = Geschäftskunde, B2C = Privatkunde';
+  COMMENT ON COLUMN STG_CUSTOMERS.EMAIL IS 'E-Mail (Personendaten, maskiert)';
+  COMMENT ON COLUMN STG_CUSTOMERS.PHONE IS 'Telefon (Personendaten, maskiert)';
+  COMMENT ON COLUMN STG_CUSTOMERS.LOADED_AT IS 'Ladezeitpunkt durch den Task TSK_LOAD_STG_CUSTOMERS';
+  COMMENT ON COLUMN STG_SALES_DAILY.ORDER_DATE IS 'Bestelldatum';
+  COMMENT ON COLUMN STG_SALES_DAILY.PROD_ID IS 'Produktnummer';
+  COMMENT ON COLUMN STG_SALES_DAILY.REGION IS 'Verkaufsregion (Schreibweise uneinheitlich)';
+  COMMENT ON COLUMN STG_SALES_DAILY.ORDERS IS 'Anzahl Bestellungen';
+  COMMENT ON COLUMN STG_SALES_DAILY.AMOUNT_CHF IS 'Umsatz in CHF';
+  COMMENT ON COLUMN STG_SALES_DAILY.LOADED_AT IS 'Ladezeitpunkt durch den Task TSK_AGG_DAILY';
+  ALTER TABLE STG_CUSTOMERS MODIFY COLUMN EMAIL SET MASKING POLICY MASK_PII FORCE, COLUMN PHONE SET MASKING POLICY MASK_PII FORCE;
+  ALTER TABLE STG_CUSTOMERS MODIFY COLUMN EMAIL SET TAG PII = 'email', COLUMN PHONE SET TAG PII = 'phone';
+  ALTER TABLE STG_ORDERS SET TAG DATA_OWNER = 'Data Engineering';
+  ALTER TABLE STG_CUSTOMERS SET TAG DATA_OWNER = 'Data Engineering';
+  ALTER TABLE STG_SALES_DAILY SET TAG DATA_OWNER = 'Data Engineering';
   IF (ph = 'PHASE_2') THEN
     RETURN 'PHASE_2 bereit: Beschreibungen, Schlüssel, Tags, Maskierung';
   END IF;
 
-  -- PHASE_3 · Pipeline (Data Products neben den Rohdaten)
+  -- PHASE_3 · zweite Pipeline: Datenprodukt auf der Staging-Schicht
   CREATE OR REPLACE DYNAMIC TABLE GOLD_ORDERS (
       ORDER_ID COMMENT 'Eindeutige Bestellnummer',
       ORDER_DATE COMMENT 'Bestelldatum',
@@ -301,20 +454,22 @@ BEGIN
     TARGET_LAG = '1 hour' WAREHOUSE = ACME_LAB_WH
     COMMENT = 'Gold-Tabelle: bereinigte Bestellungen der ACME GmbH mit Kunde und Produkt, eine Zeile pro Bestellung, ohne Personendaten'
   AS
-  WITH u AS (SELECT * FROM RAW_ORDERS UNION ALL SELECT * FROM RAW_ORDERS_DELTA),
+  WITH u AS (
+    SELECT ORDER_ID, CUST_NO, PROD_ID, QTY, ORDER_DATE, AMOUNT_CHF, IS_RETURNED FROM STG_ORDERS
+    UNION ALL
+    SELECT ORDER_ID, CUST_NO, PROD_ID, QTY, TRY_TO_DATE(DT, 'YYYY-MM-DD'),
+      TRY_TO_NUMBER(REPLACE(REPLACE(AMT, 'CHF ', ''), ',', '.'), 12, 2), RET FROM RAW_ORDERS_DELTA),
   o AS (
-    SELECT u.ORDER_ID,
-      COALESCE(TRY_TO_DATE(u.DT, 'YYYY-MM-DD'), TRY_TO_DATE(u.DT, 'DD.MM.YYYY'), TRY_TO_DATE(u.DT, 'MM/DD/YYYY')) AS ORDER_DATE,
-      COALESCE(m.NEW_CUST_NO, u.CUST_NO) AS CUSTOMER_ID, u.PROD_ID, u.QTY,
-      TRY_TO_NUMBER(REPLACE(REPLACE(u.AMT, 'CHF ', ''), ',', '.'), 12, 2) AS AMOUNT_CHF, u.RET
+    SELECT u.ORDER_ID, u.ORDER_DATE,
+      COALESCE(m.NEW_CUST_NO, u.CUST_NO) AS CUSTOMER_ID, u.PROD_ID, u.QTY, u.AMOUNT_CHF, u.IS_RETURNED
     FROM u LEFT JOIN CUSTOMER_ID_MAP m ON m.OLD_CUST_NO = u.CUST_NO
-    WHERE u.AMT IS NOT NULL AND u.QTY > 0
+    WHERE u.AMOUNT_CHF IS NOT NULL AND u.QTY > 0
     QUALIFY ROW_NUMBER() OVER (PARTITION BY u.ORDER_ID ORDER BY u.ORDER_ID) = 1)
   SELECT o.ORDER_ID, o.ORDER_DATE, o.CUSTOMER_ID, c.NAME,
     CASE WHEN TRIM(c.REGION) ILIKE 'nord%' THEN 'Nord' WHEN TRIM(c.REGION) ILIKE 'süd%' OR TRIM(c.REGION) ILIKE 'sued%' THEN 'Süd'
          WHEN TRIM(c.REGION) ILIKE 'ost%' THEN 'Ost' ELSE 'West' END,
-    c.SEG, o.PROD_ID, p.PROD_NAME, p.CAT, o.QTY, o.AMOUNT_CHF, o.RET
-  FROM o JOIN RAW_CUSTOMERS c ON c.CUST_NO = o.CUSTOMER_ID
+    c.SEG, o.PROD_ID, p.PROD_NAME, p.CAT, o.QTY, o.AMOUNT_CHF, o.IS_RETURNED
+  FROM o JOIN STG_CUSTOMERS c ON c.CUST_NO = o.CUSTOMER_ID
          JOIN RAW_PRODUCTS p ON p.PROD_ID = o.PROD_ID;
   ALTER DYNAMIC TABLE GOLD_ORDERS SET TAG DATA_OWNER = 'Leitung Verkauf';
 
@@ -377,7 +532,8 @@ AS
 $$
 BEGIN
   IF ((SELECT COUNT(*) FROM ACME_AI_READY.LAB.RAW_ORDERS) > 4000 AND (SELECT COUNT(*) FROM ACME_AI_READY.LAB.RAW_ORDERS_DELTA) > 100
-      AND (SELECT COUNT(*) FROM ACME_AI_READY.LAB.RAW_CUSTOMERS) = 200 AND (SELECT COUNT(*) FROM ACME_AI_READY.LAB.ACME_EVAL_SET) = 6) THEN
+      AND (SELECT COUNT(*) FROM ACME_AI_READY.LAB.RAW_CUSTOMERS) = 200 AND (SELECT COUNT(*) FROM ACME_AI_READY.LAB.ACME_EVAL_SET) = 6
+      AND (SELECT COUNT(*) FROM ACME_AI_READY.LAB.STG_ORDERS) > 4000 AND (SELECT COUNT(*) FROM ACME_AI_READY.LAB.STG_SALES_DAILY) > 0) THEN
     RETURN 'OK – ACME_AI_READY.LAB ist bereit für Lab 1 (Stichtag '
       || (SELECT TO_CHAR(AS_OF_DATE, 'DD.MM.YYYY') FROM ACME_AI_READY.LAB.ACME_CONFIG) || ')';
   END IF;
