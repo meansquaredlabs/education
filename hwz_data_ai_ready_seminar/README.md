@@ -10,6 +10,7 @@ Vom Datenchaos zur intelligenten Nutzung. In diesem Download findet ihr alles f�
 | `lab/notebooks/02_Lab2_Pipeline_Semantik.ipynb` | Begleit-Notebook zu Teil 2: Pipeline (`GOLD_ORDERS`) und Semantic View (`SV_ACME_SALES`) |
 | `lab/notebooks/03_Lab3_Agent.ipynb` | Begleit-Notebook zu Teil 3: Cortex Agent bauen und evaluieren |
 | `lab/ACME_6C_SQL_Blick.sql` | Optional: die 6-C-Prüfungen als reines SQL |
+| `lab/ACME_Reset.sql` | Setzt die ganze Demo zurück (Aufräumen nach dem Seminar) |
 
 Ihr braucht **keine Programmierkenntnisse** und **kein GitHub-Konto**, nur einen Browser und ca. 10 Minuten.
 
@@ -116,7 +117,7 @@ Voraussetzung: Teil 2 ist fertig (oder `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('
 
    Aus ✗ wird ✓, ohne den Agenten anzufassen: bessere Semantik ergibt einen besseren Agenten.
 
-**Aufräumen nach dem Seminar:** `DROP DATABASE ACME_AI_READY; DROP WAREHOUSE ACME_LAB_WH;`
+**Aufräumen oder Demo neu starten:** `lab/ACME_Reset.sql` mit **Run All** ausführen (entfernt Agent-Eintrag in CoWork, Datenbank, Warehouse und Rollen). Für eine neue Runde danach `lab/ACME_Setup.sql` ausführen.
 
 ---
 
