@@ -3,9 +3,9 @@
 Didaktisches Konzept für das eintägige öffentliche Seminar. Durchführungssprache ist **Deutsch**; alle Seminarunterlagen (Folien, Sprechernotizen, Handouts, Konzeptdokumente) sind deutsch. Die Namen der 6 Cs und Snowflake-Produktnamen bleiben englisch.
 
 **Massgebliche Quelle für den Tag:** [HWZ-Seminarseite](https://fh-hwz.ch/de/weiterbildung/seminar/seminar-ai-data-readiness-hwz)  
-**Didaktik:** Jeder Hauptblock beginnt mit Folien / Theorie, gefolgt von einer Demo der Dozierenden. Die Praxisübungen der Teilnehmenden sind in **zwei Labs à 45 Min.** gebündelt: Lab 1 nach den Blöcken 1–2 (Daten AI-ready machen + Semantic View), Lab 2 nach Block 3 (Agent bauen und evaluieren).  
-**Roter Faden: ACME GmbH** (Folien, Sprechernotizen und Lab). Ein Vertriebsteam fragt den Assistenten: *Warum bricht der Umsatz mit **Turbo X** ein, und darf ich der **Müller Bau AG** 12 % Kulanz geben?* Drei Objekte: Bestellungen (`AMT`, `CUST_NO`, `DT`), Kundenbewertungen (Freitext) und die **Richtlinie Rabatte & Retouren** (2026 gültig, 2023 veraltet, beide noch aktiv).  
-**Geschichten in den Daten:** Turbo X hat seit 3 Monaten ein Qualitätsproblem (negative Bewertungen 10 % → 60 %, Umsatz Ost −30 %). Müller Bau AG steht vor der Bereinigung auf Rang 3, danach auf Rang 1. Die Richtlinie 2026 erlaubt 10 % ohne Freigabe, darüber nur mit Freigabe der Verkaufsleitung; die veraltete 2023er-Version sagt 15 %. Die Datenmängel verfälschen genau diese Antworten. Eine Snowflake-Datenbank, ein Schema; keine zweite Geschichte führen.
+**Didaktik:** Jeder Hauptblock beginnt mit Folien / Theorie, gefolgt von einer Demo der Dozierenden. Die Praxisübungen der Teilnehmenden gliedern sich in **drei Labs**: Lab 1 nach Block 1 (6 C prüfen und verbessern), Lab 2 nach Block 2 (Pipeline für Datenprodukt + Semantic View) und Lab 3 nach Block 3 (Agent erstellen, konfigurieren und evaluieren).  
+**Roter Faden: ACME GmbH** (Folien, Sprechernotizen und Lab). Ein Vertriebsteam fragt den Assistenten: *Warum bricht der Umsatz mit **Turbo X** ein, und wer ist unser umsatzstärkster Kunde?* Drei Rohtabellen: Bestellungen (`RAW_ORDERS` + `RAW_ORDERS_DELTA`), Kunden (`RAW_CUSTOMERS` + `CUSTOMER_ID_MAP`) und Produkte (`RAW_PRODUCTS`).  
+**Geschichten in den Daten:** Turbo X hat seit 90 Tagen ein Qualitätsproblem (Umsatz Ost −30 %, Retourenquote stark erhöht). Müller Bau AG steht vor der Bereinigung auf Rang 3, danach auf Rang 1. Die Datenmängel in den 6 Cs verfälschen genau diese Antworten. Eine Snowflake-Datenbank (`ACME_AI_READY`), ein Schema (`LAB`); kein Cortex Search Service im Hands-on.
 
 Zielgruppe: Projektleitende, Innovationsverantwortliche, IT-affine Führungskräfte, datenaffine Fachanwender. KI-Grundlagen vorausgesetzt; **keine Programmierung**. Snowflake ist das Praxisbeispiel, nicht die Definition von «AI-ready».
 
@@ -43,16 +43,16 @@ Jeder Slot dauert eine Stunde. Kurze Pausen liegen an den Stundenwechseln bzw. i
 
 | Zeit | Block | Format |
 | --- | --- | --- |
-| 09:00–10:00 | **1. Daten bereit für KI** | Eröffnung + Setup-Statuscheck (10 Min.), Folien / Theorie |
+| 09:00–10:00 | **1. Daten bereit für KI** | Eröffnung + Setup-Statuscheck (10 Min.), Folien / Theorie, **Lab 1 – 6 C prüfen und verbessern** |
 | 10:00–11:00 | **2. Moderne Datenplattform in Aktion** | Folien / Theorie + Demo Coding Agent / Pipeline / Semantic View |
-| 11:00–12:00 | **Lab 1 – Daten AI-ready machen** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
-| 12:00–13:00 | Mittag | Aufholen: Checkpoint vor Lab 2 |
+| 11:00–12:00 | **Lab 2 – Pipeline und Semantic View** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
+| 12:00–13:00 | Mittag | Aufholen: Checkpoint vor Lab 3 |
 | 13:00–14:00 | **3. Von AI-ready Data zum KI-Agenten** | Folien / Theorie + Demo inkl. Evaluationen |
-| 14:00–15:00 | **Lab 2 – Agent bauen und evaluieren** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
+| 14:00–15:00 | **Lab 3 – Agent bauen und evaluieren** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
 | 15:00–16:00 | **4. Q&A + Blueprint** | Blueprint, Transfer, integrierte Lernkontrolle (15 Min.) |
 | 16:00–17:00 | Feedback + offene Fragen | Feedback, eigene Use Cases, wie weiter; AI Readiness Score als optionaler «zu Hause»-Tipp; Puffer |
 
-Dieselbe Situation über die Blöcke 1–3, damit der Nachmittag eine Fortsetzung ist und kein neuer Fall. Die Frage zu Turbo X und Müller Bau ist der Auftrag; Bestellungen, Bewertungen und Richtlinie sind die Objekte.
+Dieselbe Situation über die Blöcke 1–3, damit der Nachmittag eine Fortsetzung ist und kein neuer Fall. Die Frage zu Turbo X und Müller Bau ist der Auftrag; Bestellungen, Kunden und Produkte sind die Objekte.
 
 ---
 
@@ -62,7 +62,7 @@ Dieselbe Situation über die Blöcke 1–3, damit der Nachmittag eine Fortsetzun
 - Warum dieses Seminar: Modelle sind austauschbar; **Daten + Kontext** sind der Wettbewerbsvorteil. Der Agent, der antwortet, ist nur so gut wie Bestellungen, Bewertungen und Richtlinie – auf der richtigen Schicht.
 - Versprechen des Tages: mit einem Blueprint und einem funktionierenden Agenten nach Hause gehen, der auf Daten läuft, die *ihr selbst* AI-readier gemacht habt.
 - Organisatorisches: Durchführung auf Deutsch, kein Programmieren, Snowflake als Lab, ACME GmbH als durchgehendes Beispiel.
-- Die vier HWZ-Blöcke, die zwei Labs und das Stundenraster vorstellen.
+- Die vier HWZ-Blöcke, die drei Labs und das Stundenraster vorstellen.
 - **Setup-Statuscheck:** Wer hat die letzte Zeile «OK»? Bei «FEHLER: …» helfen die Dozierenden bis Lab 1.
 
 ---
@@ -89,7 +89,10 @@ Konzeptionell bleiben. Produkt-UI nur zur Illustration.
 
 **Folienzuordnung:** `slides/HWZ_Seminar_AI_Data_Readiness.pptx`. Pro Block Theorie, dann Trennfolie Demo/Lab. Prüfungen sitzen **auf einer Schicht** und sind nach strukturiert/unstrukturiert getrennt.
 
-**Praxis zu Block 1:** Die Diagnose (6-C-Prüfungen, Scorecard) ist der erste Teil von **Lab 1** (11:00). Im Block selbst gibt es keine separate Übung.
+**Praxis zu Block 1 (Lab 1 – 6 C prüfen und verbessern):**
+- Zwei einzelne Skills auf den Rohtabellen ausführen (`/ai-ready-current` auf `RAW_ORDERS`, `/ai-ready-compliant` auf `RAW_CUSTOMERS`), danach die restlichen Cs mit `/ai-ready-6c` prüfen → Scorecard + Massnahmenliste (**Verbessern** / **Pipeline**).
+- Kontrolle: Müller Bau AG steht in den Rohdaten nur auf Rang 3.
+- Massnahmen vom Typ **Verbessern** per Coding Agent umsetzen (ohne neue Tabellen): Spaltenbeschreibungen, Primärschlüssel, PII-Tag und Maskierung `MASK_PII` für E-Mail/Telefon (als Rolle `ACME_ANALYST` testen). Checkpoint: `ACME_CHECKPOINT('PHASE_1')` / `'PHASE_2'`.
 
 ---
 
@@ -105,7 +108,7 @@ Kurz halten. Die 6 Cs sind bekannt; in diesem Block geht es darum, «wie eine Pl
 2. **Consumption-ready Tables** – für Analysten gedacht, schnell, aktuell, tatsächlich genutzt. Der Grossteil der analytischen Abfragen sollte hier landen, nicht auf Raw-/Pipeline-Tabellen. Entspricht Clean + Consumable + Current.
 3. **Semantic Views als semantischer Vertrag für KI** – Primärschlüssel, Beziehungen, Metriken, Beschreibungen, verifizierte Beispielfragen. Entspricht Contextual. Qualitätssignale aus dem AI Readiness Score (ohne den Nachmittag in einen Produktworkshop zu verwandeln).
 4. **Coding Agent in natürlicher Sprache** – Cortex Code / Skills als Weg, wie Nicht-Entwickler Pipelines und Semantik spezifizieren. Skills kodieren wiederholbare «mach das AI-ready»-Workflows (Scan / Assess / Remediate).
-5. **Heutiger Bauweg** – Pipeline (Gold-Tabelle `GOLD_ORDERS` als Dynamic Table, `REVIEWS_CLEAN`) → Semantic View (`SV_ACME_SALES`) → Agent. Dieselbe ACME-Frage wie in Block 1.
+5. **Heutiger Bauweg** – vorbereitete Daten aus Lab 1 → Pipeline (Datenprodukt `GOLD_ORDERS` als Dynamic Table) → Semantic View (`SV_ACME_SALES`) → Agent (`ACME_ASSISTENT`). Dieselbe ACME-Frage wie in Block 1.
 
 ### Demo der Dozierenden (10:25–11:00, ca. 30 Min. + 5 Min. Puffer)
 
@@ -115,26 +118,22 @@ Kurz halten. Die 6 Cs sind bekannt; in diesem Block geht es darum, «wie eine Pl
 
 ---
 
-## Lab 1 – Daten AI-ready machen (11:00–12:00)
+## Lab 2 – Pipeline und Semantic View (11:00–12:00)
 
-Praxis zu den Blöcken 1 und 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Kein SQL: Der Coding Agent baut die Kernobjekte, alles andere kommt aus vorbereiteten Zellen. Jeder Schritt endet mit einer Prüfzelle; bei «FEHLER» die Aufholen-Zelle ausführen. Nach `framework.md` §5 vorgehen (diagnostizieren, dann AI-ready machen).
+Praxis zu Block 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Kein SQL: Der Coding Agent baut Pipeline(s) und Semantic View auf den vorbereiteten Daten aus Lab 1.
 
 | Schritt | Min. | Wer baut | Inhalt |
 | --- | --- | --- | --- |
-| 1a Rohe Chunks | 3 | vorbereitet | Dokumente parsen → rohe Chunks (vor den Prüfungen) |
-| 1b 6-C-Prüfungen | 10 | Coding Agent / Aufholen | Scorecard Schicht × 6 C, strukturiert und unstrukturiert; jede rote Zelle mit «warum wichtig». Leer = n. a., nicht «durchgefallen» |
-| 1c-1 Transaktionen | 6 | **Coding Agent** | Kuratierte Faktentabelle: Duplikate, Typisierung, Nachlieferung, ID-Mapping |
-| 1c-2 Freitext | 5 | **Coding Agent** | Bereinigter Freitext: Duplikate, PII-Redaktion, Sentiment, Sprache |
-| 1c-3 Governance + Chunks | 3 | vorbereitet | Kommentare, Tags, Maskierung, Rechte, Chunks mit Metadaten |
-| 1d Prüfungen erneut | 4 | vorbereitet | Vorher/nachher pro C (behoben oder bewusst akzeptiert) |
-| 1e Semantic View | 12 | **Coding Agent** | Beziehungen, Metriken, Synonyme, verifizierte Fragen + Testfrage |
-| Lernkontrolle | 2 | – | |
+| 2a Pipeline (Datenprodukt) | 18 | **Coding Agent** | Dynamic Table `GOLD_ORDERS` aus den vorbereiteten Daten (`RAW_ORDERS` + `RAW_ORDERS_DELTA`) bauen (Duplikate, Typisierung, Nachlieferung, `CUSTOMER_ID_MAP`, vereinheitlichte Regionen, ohne PII) |
+| 2b Kontrolle Datenprodukt | 5 | **Coding Agent** | Kontrolle: Müller Bau AG jetzt Rang 1 (vorher Rang 3); Lineage (Correlated) und Refresh History (Current) prüfen |
+| 2c Semantic View | 15 | **Coding Agent** | `SV_ACME_SALES` auf `GOLD_ORDERS` erstellen: Kennzahlen (Umsatz, Anzahl Bestellungen, durchschnittlicher Bestellwert), Dimensionen, deutsche Synonyme und drei verifizierte Fragen |
+| 2d Testfrage + Lernkontrolle | 7 | **Coding Agent** | Testfrage in natürlicher Sprache über `SV_ACME_SALES` («Umsatz ACME Turbo X im Verkaufsgebiet Ost») |
 
-**Debrief (10 Min.):** Der Engpass ist meist die semantische Schicht bei der Tabelle und die Chunk-Metadaten beim Dokument – ausser der Raum hat einen schlimmeren Fehler in den Rohdaten gefunden.
+**Debrief (10 Min.):** Die Pipeline löst Clean, Current, Correlated und Consumable; die Semantic View liefert Contextual.
 
-**Lernkontrolle:** Die Teilnehmenden können die Schicht einer Lücke benennen, eine anwendbare Prüfung wählen und sagen, ob es ein Tabellen- oder ein Dokument-/RAG-Problem ist. Sie haben Contextual + Consumable verbessert und können die zwei Snowflake-Hebel benennen (CR-Table + Semantic View).
+**Lernkontrolle:** Die Teilnehmenden haben aus den vorbereiteten Rohdaten ein Datenprodukt (`GOLD_ORDERS`) und darauf eine Semantic View (`SV_ACME_SALES`) gebaut und können die zwei Snowflake-Hebel benennen (Consumption-ready Table + Semantic View).
 
-**Mittag (12:00–13:00):** Wer nicht fertig wurde, führt den Checkpoint vor Lab 2 aus (Semantic View bereit).
+**Mittag (12:00–13:00):** Wer nicht fertig wurde, führt den Checkpoint vor Lab 3 aus (`ACME_CHECKPOINT('VOR_LAB3')` – Gold-Tabelle und Semantic View bereit).
 
 ---
 
@@ -151,26 +150,25 @@ Praxis zu den Blöcken 1 und 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer
 
 ### Demo der Dozierenden (13:30–14:00, ca. 25 Min. + 5 Min. Puffer)
 
-- Den Agenten **`ACME_ASSISTENT`** auf `SV_ACME_SALES` und einem Search Service über Richtlinie + Bewertungen konfigurieren.
-- Die übergreifende Frage stellen: *Warum bricht Turbo X ein, und darf Müller Bau AG 12 % Kulanz bekommen?* Quellenangaben / SQL zeigen; die Antwort muss die Richtlinie 2026 zitieren, nicht 2023.
+- Den Agenten **`ACME_ASSISTENT`** auf `SV_ACME_SALES` konfigurieren (ohne Cortex Search Service).
+- Die zentralen Fragen stellen: *Warum bricht Turbo X im Verkaufsgebiet Ost ein?* und *Wer ist unser umsatzstärkster Kunde?* Generiertes SQL und Trace zeigen.
 - Ein kleiner, umkehrbarer Workflow (Antwort zu Turbo X an die Produktverantwortlichen posten oder als Wochenbericht planen).
-- Eine **Evaluation** laufen lassen: Eval-Set mit erwarteten Werten, eine Frage scheitert strukturell (fehlende Metrik), nach dem Ergänzen der Metrik erneut laufen lassen.
+- Eine **Evaluation** laufen lassen: Eval-Set mit erwarteten Werten (`ACME_EVAL_SET`), eine Frage scheitert strukturell (fehlende Metrik Retourenquote), nach dem Ergänzen der Metrik in `SV_ACME_SALES` erneut laufen lassen.
 
 ---
 
-## Lab 2 – Agent bauen und evaluieren (14:00–15:00)
+## Lab 3 – Agent bauen und evaluieren (14:00–15:00)
 
-Praxis zu Block 3. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Die Teilnehmenden bauen **ihren** Agenten auf der Semantic View aus Lab 1.
+Praxis zu Block 3. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Die Teilnehmenden bauen, konfigurieren und evaluieren **ihren** Agenten auf der Semantic View aus Lab 2 (ohne Cortex Search Service).
 
 | Schritt | Min. | Inhalt |
 | --- | --- | --- |
-| 2a Suche | 6 | Search Service über Chunks + bereinigten Freitext |
-| 2b Agent | 8 | Semantic View + Suche anbinden; Instruktionen auf Deutsch, Quellen zitieren, Regeln nur aus der Policy |
-| 2c Test in Snowflake CoWork | 8 | 3 Fragen stellen, Trace ansehen |
-| 2d Evaluation + Fix | 18 | Eval-Set mit 8 Fragen (mind. 5 abweichend von den verifizierten Fragen); eine Frage scheitert an einer fehlenden Metrik → Metrik in der Semantic View ergänzen → erneut laufen lassen. Ziel: mind. 6/8 → 8/8 |
-| 2e Aufräumen | 5 | Suche + Agent löschen, Warehouse suspendieren, Notebook schliessen |
+| 3a Agent erstellen & konfigurieren | 10 | Cortex Agent `ACME_ASSISTENT` mit Werkzeug `ACME_Umsatz` (`SV_ACME_SALES`) anlegen; Instruktionen auf Deutsch (Zeitraum und Einheit nennen, keine Zahlen erfinden) und in Snowflake CoWork bereitstellen |
+| 3b Test in Snowflake CoWork | 10 | 3 Fragen stellen (Turbo X Trend Ost, umsatzstärkster Kunde, Synonym Warengruppe), Trace und generiertes SQL ansehen |
+| 3c Evaluation + Semantik-Fix | 20 | `ACME_ASSISTENT` gegen die 6 Fragen aus `ACME_EVAL_SET` evaluieren; Frage 6 (Retourenquote) scheitert an fehlender Metrik → Kennzahl `Retourenquote` mit Synonymen in `SV_ACME_SALES` ergänzen → Frage 6 erneut evaluieren (✗ → ✓, ohne den Agenten anzufassen) |
+| 3d Aufräumen | 5 | Agent löschen oder am Seminarende Datenbank & Warehouse entfernen, Notebook schliessen |
 
-**Lernkontrolle:** ein funktionierender, evaluierter Agent auf *ihren* AI-readieren Daten, plus ein Satz dazu, was sie im eigenen Unternehmen als Nächstes verbessern würden (welches C).
+**Lernkontrolle:** ein funktionierender, konfigurierter und evaluierter Agent auf *ihren* AI-readieren Daten, plus ein Satz dazu, was sie im eigenen Unternehmen als Nächstes verbessern würden (welches C).
 
 ---
 
@@ -223,7 +221,7 @@ Die Seminarleitung ist geteilt (Benjamin Saladin, bi concepts; Pascal Baur, Snow
 
 - **Theorie Block 1** – gemeinsam; Governance / Organisation vs. Plattformschichten.
 - **Blöcke 2–3 + Demos** – unter Snowflake-Leitung; bi concepts zu Business-Semantik und dazu, «wie gut aussieht» für die Fragen an den Agenten.
-- **Lab 1 + Lab 2** – beide im Raum; eine Person moderiert, die andere hilft bei Account-Problemen.
+- **Lab 1 + Lab 2 + Lab 3** – beide im Raum; eine Person moderiert, die andere hilft bei Account-Problemen.
 - **Block 4 + Feedback** – gemeinsam.
 
 ---
