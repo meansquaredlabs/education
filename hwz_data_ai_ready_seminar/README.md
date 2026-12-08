@@ -65,6 +65,72 @@ Alles arbeitet nur mit Tabellen: Bestellungen, Kunden und Produkte der ACME GmbH
 - **Staging** `STG_ORDERS`, `STG_CUSTOMERS`, `STG_SALES_DAILY`: geladen von einer bestehenden Pipeline (Stream `STR_RAW_ORDERS`, Task-Graph `TSK_LOAD_STG_ORDERS` → `TSK_LOAD_STG_CUSTOMERS` → `TSK_AGG_DAILY`). Datum und Betrag sind typisiert, sonst ist noch nichts bereinigt.
 - **Datenprodukt** `GOLD_ORDERS`: baut ihr in Teil 2.
 
+### Datenmodell im Überblick
+
+Alles liegt in `ACME_AI_READY.LAB`. Die Gruppen zeigen, wer das Objekt anlegt: das Setup oder ihr in Teil 1, 2 oder 3.
+
+```mermaid
+flowchart LR
+  subgraph setup_raw ["Setup: Rohdaten (RAW)"]
+    RAW_ORDERS["RAW_ORDERS: Bestellungen, Betrag und Datum als Text"]
+    RAW_ORDERS_DELTA["RAW_ORDERS_DELTA: verspätete Lieferung, letzte 40 Tage"]
+    RAW_CUSTOMERS["RAW_CUSTOMERS: Kunden mit E-Mail und Telefon"]
+    RAW_PRODUCTS["RAW_PRODUCTS: 20 Produkte"]
+    CUSTOMER_ID_MAP["CUSTOMER_ID_MAP: Altnummer zu neuer Nummer"]
+  end
+
+  subgraph setup_pipe ["Setup: bestehende Pipeline (Stream und Tasks)"]
+    STR_RAW_ORDERS(["Stream STR_RAW_ORDERS"])
+    TSK_LOAD_STG_ORDERS{{"Task TSK_LOAD_STG_ORDERS, stündlich"}}
+    TSK_LOAD_STG_CUSTOMERS{{"Task TSK_LOAD_STG_CUSTOMERS"}}
+    TSK_AGG_DAILY{{"Task TSK_AGG_DAILY"}}
+  end
+
+  subgraph setup_stg ["Setup: Staging (STG)"]
+    STG_ORDERS["STG_ORDERS: typisiert, noch mit Duplikaten und Altnummern"]
+    STG_CUSTOMERS["STG_CUSTOMERS: Kunden, Regionen uneinheitlich"]
+    STG_SALES_DAILY["STG_SALES_DAILY: Tagesumsatz pro Produkt und Region"]
+  end
+
+  subgraph teil1 ["Teil 1: prüfen und verbessern"]
+    AI_READY_RESULTS[("AI_READY_RESULTS: 6-C-Befunde vorher und nachher")]
+    MASK_PII["Masking Policy MASK_PII, Tags PII und DATA_OWNER, Beschreibungen"]
+  end
+
+  subgraph teil2 ["Teil 2: zweite Pipeline und Semantik"]
+    GOLD_ORDERS["GOLD_ORDERS: Dynamic Table, bereinigt, ohne Personendaten"]
+    SV_ACME_SALES["SV_ACME_SALES: Semantic View mit Kennzahlen und Synonymen"]
+  end
+
+  subgraph teil3 ["Teil 3: Agent"]
+    ACME_ASSISTENT(["ACME_ASSISTENT: Cortex Agent in CoWork"])
+    ACME_EVAL_SET[("ACME_EVAL_SET: 6 Testfragen")]
+  end
+
+  RAW_ORDERS --> STR_RAW_ORDERS --> TSK_LOAD_STG_ORDERS --> STG_ORDERS
+  TSK_LOAD_STG_ORDERS -->|danach| TSK_LOAD_STG_CUSTOMERS
+  RAW_CUSTOMERS --> TSK_LOAD_STG_CUSTOMERS --> STG_CUSTOMERS
+  TSK_LOAD_STG_CUSTOMERS -->|danach| TSK_AGG_DAILY
+  STG_ORDERS --> TSK_AGG_DAILY
+  STG_CUSTOMERS --> TSK_AGG_DAILY
+  TSK_AGG_DAILY --> STG_SALES_DAILY
+
+  STG_ORDERS --> GOLD_ORDERS
+  RAW_ORDERS_DELTA --> GOLD_ORDERS
+  CUSTOMER_ID_MAP --> GOLD_ORDERS
+  STG_CUSTOMERS --> GOLD_ORDERS
+  RAW_PRODUCTS --> GOLD_ORDERS
+  GOLD_ORDERS --> SV_ACME_SALES --> ACME_ASSISTENT
+  ACME_EVAL_SET -.->|Evaluation| ACME_ASSISTENT
+
+  MASK_PII -.->|schützt| RAW_CUSTOMERS
+  MASK_PII -.->|schützt| STG_CUSTOMERS
+  setup_stg -.->|geprüft| AI_READY_RESULTS
+  GOLD_ORDERS -.->|geprüft| AI_READY_RESULTS
+```
+
+Durchgezogene Pfeile sind Datenflüsse (das zeigt auch die **Lineage** in Snowsight), gestrichelte Pfeile Prüfungen und Schutzmassnahmen. Die Gold-Tabelle hat eine Zeile pro Bestellung mit den Spalten `ORDER_ID`, `ORDER_DATE`, `CUSTOMER_ID`, `CUSTOMER_NAME`, `REGION`, `SEGMENT`, `PRODUCT_ID`, `PRODUCT_NAME`, `CATEGORY`, `QUANTITY`, `AMOUNT_CHF`, `IS_RETURNED`.
+
 Kopiert die Prompts unten ins Cortex Code-Panel. Cortex Code zeigt euch das SQL, bevor es etwas ändert.
 Die Notebooks in `lab/notebooks/` enthalten dieselben Schritte plus Kontrollzellen (Reserve, hochladen mit **+ » Upload Files**).
 
