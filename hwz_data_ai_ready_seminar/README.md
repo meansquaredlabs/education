@@ -169,7 +169,86 @@ Hinten nachgekommen? `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('PHASE_1');`
 4. **Kontrolle:** «Wer ist der umsatzstärkste Kunde in GOLD_ORDERS?» → **Müller Bau AG** (vorher Rang 3).
    Unter *Catalog » ACME_AI_READY » LAB » GOLD_ORDERS* zeigt **Lineage** die Herkunft über beide Pipelines: Rohdaten → Stream und Tasks → Staging → Dynamic Table (Correlated), **Refresh History** die automatische Aktualisierung (Current).
    Vorher/nachher: «/ai-ready-6c Prüfe ACME_AI_READY.LAB, Phase nachher, Tabelle GOLD_ORDERS, und vergleiche mit vorher.»
-5. **Semantic View erstellen:**
+5. **Semantic View in der Oberfläche erstellen** (`SV_ACME_SALES`, das Werkzeug des Agenten in Teil 3):
+
+   **a) Assistent starten**
+   1. Links **Workspaces** öffnen, dann **+ Add New » Semantic View**. Der Assistent *Semantic View Autopilot* öffnet sich.
+   2. Den Weg ohne CoCo wählen (Tabellen selbst auswählen).
+   3. **Speicherort:** Datenbank `ACME_AI_READY`, Schema `LAB`.
+   4. **Name:** `SV_ACME_SALES` (genau so, Teil 3 und die Checkpoints verwenden diesen Namen).
+   5. **Description:** `ACME GmbH: Umsatz, Bestellungen, Kunden und Produkte (auf der Gold-Tabelle GOLD_ORDERS)`. **Next**.
+   6. **SQL Queries** (Kontext, optional): leer lassen, die verifizierten Fragen folgen in Schritt d.
+   7. **Select tables:** `ACME_AI_READY.LAB.GOLD_ORDERS`, nur diese Tabelle (nicht RAW_* oder STG_*). **Next**.
+   8. **Select columns:** alle 12 Spalten. **Sample values** einschalten. KI-Beschreibungen ausschalten: die Spalten haben schon Beschreibungen aus Schritt 3.
+   9. **Create and save**, dann **Save and run**. Die Erzeugung dauert einige Minuten; danach öffnet sich die Semantic View im Editor (Semantic Studio).
+
+   Nach a) hat der Assistent einen Rohentwurf erzeugt: eine logische Tabelle mit allen Spalten, grob aufgeteilt in Facts und Dimensions. In b)–d) macht ihr daraus den **semantischen Vertrag** für den Agenten: was eine Bestellung ist, wie Umsatz gerechnet wird und welche Wörter eure Fachleute dafür benutzen. Alles geschieht im Editor der Semantic View (links die Bereiche der Semantic View, rechts das Formular bzw. die YAML-Datei).
+
+   **b) Logische Tabelle: was ist eine Zeile?**
+   *Warum:* Die logische Tabelle ist das Geschäftsobjekt, über das der Agent spricht. Name, Synonyme und Primärschlüssel sagen ihm, dass eine Zeile eine Bestellung ist und `ORDER_ID` sie eindeutig macht (sonst zählt er falsch).
+   1. Bei der Tabelle **⋯ » Edit Logical Table** öffnen.
+   2. **Name:** `orders` (die verifizierten Fragen in d) verwenden `FROM orders`; der Assistent schlägt oft `GOLD_ORDERS` vor).
+   3. **Description:** `Bereinigte Bestellungen der ACME GmbH mit Kunde und Produkt, eine Zeile pro Bestellung`.
+   4. **Synonyms:** `Bestellungen`, `Aufträge`, `Verkäufe`. Von Hand eintragen, nicht **Generate fields**: generierte Synonyme sind oft englisch oder ungenau.
+   5. **Primary key:** `ORDER_ID`.
+   6. **Save**.
+
+   **c) Facts, Dimensions, Metrics: womit wird gerechnet, wonach wird gruppiert?**
+   *Warum:* **Facts** sind Zahlen pro Zeile (Betrag, Menge), **Dimensions** sind Merkmale zum Filtern und Gruppieren (Region, Monat, Kunde), **Metrics** sind verbindliche Kennzahlen (Umsatz = Summe der Beträge). Ohne Metric rät der Agent, ob «Umsatz» `SUM`, `AVG` oder `COUNT` ist; ohne Synonyme versteht er «Verkaufsgebiet» nicht.
+
+   1. **Facts prüfen** (Bereich **Facts**): Es sollen genau `AMOUNT_CHF` (Beschreibung «Bestellwert in CHF») und `QUANTITY` («Menge in Stück») stehen.
+      - Hat der Assistent Nummern wie `ORDER_ID`, `CUSTOMER_ID` als Fact eingeordnet (weil sie Zahlen sind): bei diesem Fact **⋯ » Remove fact** und als Dimension wieder anlegen (Schritt 3). Mit einer Kundennummer rechnet man nicht.
+      - Fehlt einer der beiden Facts: **⋯ » Fact**, Name, Ausdruck (Spaltenname), Datentyp `NUMBER`, Beschreibung, **Add**.
+   2. **Metrics anlegen:** für jede Zeile der Tabelle **⋯ » Metric** wählen, die Felder füllen und **Add**. Der Ausdruck verweist auf die Spalte bzw. den Fact; der Datentyp ist `NUMBER`.
+
+      | Name | Ausdruck | Synonyme | Beschreibung |
+      | --- | --- | --- | --- |
+      | `revenue` | `SUM(AMOUNT_CHF)` | Umsatz, Verkaufsvolumen, Erlös | Umsatz in CHF |
+      | `order_count` | `COUNT(ORDER_ID)` | Anzahl Bestellungen | Anzahl Bestellungen |
+      | `avg_order_value` | `AVG(AMOUNT_CHF)` | Durchschnittlicher Bestellwert, Warenkorb | Durchschnittlicher Bestellwert in CHF |
+
+   3. **Dimensions ergänzen** (Bereich **Dimensions**): bei jeder Dimension **Edit**, Synonyme eintragen, Beschreibung prüfen (kommt aus den Spaltenbeschreibungen von `GOLD_ORDERS`), speichern.
+
+      | Spalte | Synonyme |
+      | --- | --- |
+      | `ORDER_DATE` | Bestelldatum, Datum |
+      | `CUSTOMER_NAME` | Kunde, Kundenname, Firma |
+      | `REGION` | Verkaufsgebiet, Gebiet |
+      | `SEGMENT` | Kundensegment, Kundentyp |
+      | `PRODUCT_NAME` | Produkt, Artikel |
+      | `CATEGORY` | Kategorie, Warengruppe |
+
+      `ORDER_ID`, `CUSTOMER_ID`, `PRODUCT_ID` und `IS_RETURNED` bleiben ohne Synonyme als Dimensions drin. `IS_RETURNED` braucht ihr in Teil 3 für die Retourenquote.
+   4. **Abgeleitete Dimension `order_month`:** **⋯ » Dimension**, Name `order_month`, Ausdruck `DATE_TRUNC('month', ORDER_DATE)`, Datentyp `DATE`, Synonym `Monat`, Beschreibung `Bestellmonat`, **Add**. Damit beantwortet der Agent Monatsfragen immer gleich.
+
+   **d) Verifizierte Fragen und Anweisungen: Beispiele, an denen sich der Agent orientiert**
+   *Warum:* Verifizierte Fragen sind geprüfte Paare aus Frage und SQL. Stellt jemand eine ähnliche Frage, nutzt der Agent dieses SQL als Vorlage statt neu zu raten. Custom Instructions sind Hausregeln für jede Antwort.
+   1. Im Bereich **Verified Queries** für jede Zeile eine verifizierte Frage hinzufügen: Frage eintragen, SQL einfügen, SQL ausführen bzw. prüfen lassen (Ergebnis muss Zahlen zeigen), speichern. Das SQL spricht die logische Tabelle `orders` aus b) an.
+
+      | Frage | SQL |
+      | --- | --- |
+      | Wie hoch ist der Umsatz pro Region? | `SELECT region, SUM(amount_chf) AS umsatz FROM orders GROUP BY region ORDER BY umsatz DESC` |
+      | Wie hat sich der Umsatz pro Monat entwickelt? | `SELECT DATE_TRUNC('month', order_date) AS monat, SUM(amount_chf) AS umsatz FROM orders GROUP BY monat ORDER BY monat` |
+      | Welcher Kunde hat den höchsten Umsatz? | `SELECT customer_name, SUM(amount_chf) AS umsatz FROM orders GROUP BY customer_name ORDER BY umsatz DESC LIMIT 1` |
+
+      Kontrolle: Bei «Welcher Kunde …» muss **Müller Bau AG** herauskommen. Sonst stimmt `GOLD_ORDERS` noch nicht (Schritt 3 und 4).
+   2. **Custom instructions** für die SQL-Generierung: `Beträge sind CHF. Runde Beträge auf ganze Franken und Anteile auf eine Nachkommastelle in Prozent.` Findet ihr kein Formularfeld dafür, im YAML-Editor der Semantic View unter `module_custom_instructions` → `sql_generation` eintragen.
+   3. Die Kennzahl **Retourenquote** bewusst noch **nicht** anlegen: sie fehlt absichtlich, damit Frage 6 der Evaluation in Teil 3 scheitert und ihr sie dort ergänzt.
+
+   **e) Bereitstellen**
+   1. Oben **Deploy** wählen, Ziel `ACME_AI_READY.LAB` bestätigen, die Änderungen in der Vorschau prüfen, bestätigen.
+   2. Kontrolle im SQL-Arbeitsblatt: `SHOW SEMANTIC VIEWS IN SCHEMA ACME_AI_READY.LAB;` → `SV_ACME_SALES` erscheint.
+
+   **Alternative: älterer Weg über Cortex Analyst** (falls euer Account Workspaces » Semantic View noch nicht anbietet; Snowflake führt neue Semantic Views inzwischen über Workspaces, dieser Weg kann fehlen oder dorthin weiterleiten):
+   1. Links **AI & ML » Cortex Analyst** öffnen, Rolle **ACCOUNTADMIN**, Warehouse **ACME_LAB_WH**.
+   2. **Create new » Create new Semantic View**.
+   3. **Location:** `ACME_AI_READY.LAB`, **Name** `SV_ACME_SALES`, dieselbe **Description** wie in a). **Next**.
+   4. Kontext (SQL-Beispiele) überspringen, **Select tables:** nur `ACME_AI_READY.LAB.GOLD_ORDERS`. **Next**.
+   5. **Select columns:** alle 12 Spalten, Sample values ein, KI-Beschreibungen aus. **Create and Save**.
+   6. Im Editor der Semantic View dieselben Inhalte wie in b)–d) ergänzen: logische Tabelle `orders` mit Primärschlüssel und Synonymen, Kennzahlen, Dimensions-Synonyme, `order_month`, drei Verified Queries, Custom instructions (ohne Retourenquote).
+   7. **Save**. Der Weg legt das Objekt direkt in `ACME_AI_READY.LAB` an (kein Deploy-Schritt). Kontrolle wie in e) mit `SHOW SEMANTIC VIEWS`.
+
+   Schneller Weg statt a–e (per Coding Agent):
    > «Erstelle die Semantic View SV_ACME_SALES auf ACME_AI_READY.LAB.GOLD_ORDERS mit den Kennzahlen Umsatz, Anzahl Bestellungen und durchschnittlicher Bestellwert, den Dimensionen Bestelldatum, Monat, Kunde, Region, Segment, Produkt und Kategorie, deutschen Synonymen (z. B. Region = Verkaufsgebiet) und drei verifizierten Fragen.»
 6. **Testen:** «Wie hat sich der Umsatz des ACME Turbo X im Verkaufsgebiet Ost entwickelt? Nutze SV_ACME_SALES.» → der Einbruch der letzten Monate ist sichtbar (der laufende Monat ist noch nicht abgeschlossen; sein tiefer Wert ist kein Einbruch).
 
@@ -181,6 +260,49 @@ Voraussetzung: Teil 2 ist fertig (oder `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('
 
 1. **Agent erstellen:**
    > «Erstelle den Cortex Agent ACME_ASSISTENT für Snowflake CoWork mit dem Werkzeug ACME_Umsatz (Semantic View SV_ACME_SALES). Er soll auf Deutsch antworten, bei Zahlen Zeitraum und Einheit nennen und keine Zahlen erfinden. Stelle ihn in CoWork bereit.»
+
+   **Alternative: Agent in der Oberfläche bauen** (Rolle **ACCOUNTADMIN** oben rechts):
+
+   *a) Agent anlegen*
+   1. Links **AI & ML » Agents**, dann **Create agent**.
+   2. Datenbank `ACME_AI_READY`, Schema `LAB`.
+   3. **Agent object name:** `ACME_ASSISTENT` (so heisst das Objekt in SQL; die Evaluation und `ACME_Reset.sql` erwarten diesen Namen).
+   4. **Display name:** `ACME Assistent` (so erscheint er in CoWork).
+   5. **Create agent**. Die Detailseite des Agenten öffnet sich.
+
+   *b) Beschreibung und Beispielfragen* (Reiter **Configuration**, dann **Edit**, falls die Felder gesperrt sind)
+   1. **Description:** `ACME Assistent: Umsatz, Bestellungen, Kunden und Produkte der ACME GmbH`.
+   2. Beispielfragen einzeln eintragen, jeweils **Add a question**:
+      - `Wie hat sich der Umsatz des ACME Turbo X in der Region Ost in den letzten 3 Monaten entwickelt?`
+      - `Wer ist unser umsatzstärkster Kunde?`
+      - `Welche Warengruppe bringt am meisten Umsatz?`
+
+   *c) Werkzeug: die Semantic View* (Bereich **Tools**)
+   *Warum:* Der Agent kann nur beantworten, wofür er ein Werkzeug hat. Hier ist es Text-to-SQL über `SV_ACME_SALES` aus Teil 2.
+   1. Bei **Cortex Analyst** auf **+ Add**.
+   2. **Name:** `ACME_Umsatz` (genau so: die Evaluation in Schritt 3 prüft, ob dieses Werkzeug aufgerufen wurde).
+   3. **Semantic view** wählen, dann `ACME_AI_READY.LAB.SV_ACME_SALES`.
+   4. **Warehouse:** `ACME_LAB_WH`.
+   5. **Query timeout (seconds):** `60`.
+   6. **Description:** `Gold-Tabelle GOLD_ORDERS der ACME GmbH über die Semantic View: Umsatz (CHF), Bestellungen, Kunden (Region, Segment) und Produkte (Kategorie).` Diese Beschreibung liest der Agent, um zu entscheiden, wann er das Werkzeug nutzt.
+   7. **Add**.
+
+   *d) Instruktionen* (Bereich **Orchestration**)
+   1. **Orchestration model:** `auto` bzw. die Voreinstellung lassen.
+   2. **Planning instructions:** `Für alle Fragen zu Umsatz, Bestellungen, Kunden, Regionen und Produkten nutze ACME_Umsatz. Beantworte keine Fragen, die sich nicht aus diesen Daten beantworten lassen.`
+   3. **Response instruction:** `Antworte auf Deutsch (Schweiz, ss statt ß), knapp und sachlich. Nenne bei Zahlen Zeitraum und Einheit (CHF). Erfinde keine Zahlen: wenn eine Kennzahl nicht verfügbar ist, sage das.`
+   4. **Budget configuration** leer lassen.
+   5. **Save**.
+
+   *e) Im Playground testen*
+   - Auf der Detailseite des Agenten im Playground fragen: «Wer ist unser umsatzstärkster Kunde?» → **Müller Bau AG**. In der Antwort sieht man, dass `ACME_Umsatz` aufgerufen wurde, und das erzeugte SQL.
+
+   *f) In CoWork bereitstellen* (im SQL-Arbeitsblatt; dafür gibt es keinen eigenen Schritt im Agent-Formular):
+   ```sql
+   CREATE SNOWFLAKE INTELLIGENCE IF NOT EXISTS SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT;
+   ALTER SNOWFLAKE INTELLIGENCE SNOWFLAKE_INTELLIGENCE_OBJECT_DEFAULT ADD AGENT ACME_AI_READY.LAB.ACME_ASSISTENT;
+   GRANT USAGE ON AGENT ACME_AI_READY.LAB.ACME_ASSISTENT TO ROLE ACME_ANALYST;
+   ```
 2. **In CoWork testen** (*AI & ML » CoWork* » ACME Assistent):
    - «Wie hat sich der Umsatz des ACME Turbo X in der Region Ost in den letzten 3 Monaten entwickelt?» (Trend: deutlicher Rückgang)
    - «Wer ist unser umsatzstärkster Kunde, und wie viel Umsatz macht er?» (Müller Bau AG)
