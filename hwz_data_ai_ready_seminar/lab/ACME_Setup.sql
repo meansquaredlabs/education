@@ -152,7 +152,7 @@ CREATE TABLE AI_READY_RESULTS (
   RUN_ID VARCHAR, PHASE VARCHAR, C VARCHAR, DATENART VARCHAR, REQUIREMENT VARCHAR, OBJEKT VARCHAR,
   VALUE FLOAT, THRESHOLD FLOAT, PASSED BOOLEAN, BEFUNDE NUMBER, DETAIL VARCHAR, FIX_TYPE VARCHAR,
   CHECKED_AT TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP())
-  COMMENT = 'Ergebnisse der 6-C-Prüfungen (Lab 1), geschrieben von den ai-ready-* Skills';
+  COMMENT = 'Ergebnisse der 6-C-Prüfungen (Lab 1 vorher, Lab 2 nachher), geschrieben von den ai-ready-* Skills';
 
 -- ---------------------------------------------------------------------
 -- Evaluationsfragen für Lab 3 (Erwartungen aus der Wahrheit berechnet)

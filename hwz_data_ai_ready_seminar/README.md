@@ -6,8 +6,8 @@ Vom Datenchaos zur intelligenten Nutzung. In diesem Download findet ihr alles f�
 | --- | --- |
 | `lab/ACME_Setup.sql` | Setup-Skript: legt Rohdaten, eine bestehende Pipeline (Stream, Tasks, Staging-Tabellen) und Hilfsprozeduren für die ACME GmbH an |
 | `skills/` | Skills für Cortex Code (`/ai-ready-6c`, `/ai-ready-clean`, …) |
-| `lab/notebooks/01_Lab1_Daten_AI_ready.ipynb` | Begleit-Notebook zu Teil 1: 6 C prüfen und verbessern |
-| `lab/notebooks/02_Lab2_Pipeline_Semantik.ipynb` | Begleit-Notebook zu Teil 2: zweite Pipeline (`GOLD_ORDERS`), Lineage und Semantic View (`SV_ACME_SALES`) |
+| `lab/notebooks/01_Lab1_Daten_AI_ready.ipynb` | Begleit-Notebook zu Teil 1: 6 C prüfen, Befunde festhalten |
+| `lab/notebooks/02_Lab2_Pipeline_Semantik.ipynb` | Begleit-Notebook zu Teil 2: Befunde beheben – verbessern, zweite Pipeline (`GOLD_ORDERS`), Lineage und Semantic View (`SV_ACME_SALES`) |
 | `lab/notebooks/03_Lab3_Agent.ipynb` | Begleit-Notebook zu Teil 3: Cortex Agent bauen und evaluieren |
 | `lab/ACME_6C_SQL_Blick.sql` | Optional: die 6-C-Prüfungen als reines SQL |
 | `lab/ACME_Reset.sql` | Setzt die ganze Demo zurück (Aufräumen nach dem Seminar) |
@@ -55,8 +55,8 @@ Drei Praxisteile, alle im **Cortex Code**-Panel (Rolle **ACCOUNTADMIN**, Warehou
 
 | Teil | Was ihr baut | Ergebnis in `ACME_AI_READY.LAB` |
 | --- | --- | --- |
-| 1 · 6 C prüfen und verbessern | Skills auf Rohdaten und Staging-Tabellen der bestehenden Pipeline, Befunde beheben | `AI_READY_RESULTS`, Beschreibungen, Schlüssel, Maskierung |
-| 2 · Pipeline und Semantik | zweite Pipeline: Datenprodukt als Dynamic Table auf dem Staging, Lineage, darauf eine Semantic View | `GOLD_ORDERS`, `SV_ACME_SALES` |
+| 1 · 6 C prüfen | Skills auf Rohdaten und Staging-Tabellen der bestehenden Pipeline, Scorecard und Massnahmenliste | `AI_READY_RESULTS` |
+| 2 · Befunde beheben | Massnahmen vom Typ Verbessern umsetzen, zweite Pipeline: Datenprodukt als Dynamic Table auf dem Staging, Lineage, darauf eine Semantic View | Beschreibungen, Schlüssel, Maskierung, `GOLD_ORDERS`, `SV_ACME_SALES` |
 | 3 · Agent | Cortex Agent, der Fragen über die Semantic View beantwortet (Text-to-SQL) | `ACME_ASSISTENT` |
 
 Alles arbeitet nur mit Tabellen: Bestellungen, Kunden und Produkte der ACME GmbH. Das Setup legt drei Schichten an:
@@ -92,12 +92,12 @@ flowchart LR
     STG_SALES_DAILY["STG_SALES_DAILY: Tagesumsatz pro Produkt und Region"]
   end
 
-  subgraph teil1 ["Teil 1: prüfen und verbessern"]
+  subgraph teil1 ["Teil 1: prüfen"]
     AI_READY_RESULTS[("AI_READY_RESULTS: 6-C-Befunde vorher und nachher")]
-    MASK_PII["Masking Policy MASK_PII, Tags PII und DATA_OWNER, Beschreibungen"]
   end
 
-  subgraph teil2 ["Teil 2: zweite Pipeline und Semantik"]
+  subgraph teil2 ["Teil 2: Befunde beheben"]
+    MASK_PII["Masking Policy MASK_PII, Tags PII und DATA_OWNER, Beschreibungen"]
     GOLD_ORDERS["GOLD_ORDERS: Dynamic Table, bereinigt, ohne Personendaten"]
     SV_ACME_SALES["SV_ACME_SALES: Semantic View mit Kennzahlen und Synonymen"]
   end
@@ -134,7 +134,7 @@ Durchgezogene Pfeile sind Datenflüsse (das zeigt auch die **Lineage** in Snowsi
 Kopiert die Prompts unten ins Cortex Code-Panel. Cortex Code zeigt euch das SQL, bevor es etwas ändert.
 Die Notebooks in `lab/notebooks/` enthalten dieselben Schritte plus Kontrollzellen (Reserve, hochladen mit **+ » Upload Files**).
 
-### Teil 1 · 6 C prüfen und verbessern
+### Teil 1 · 6 C prüfen
 
 1. **Zwei einzelne C gemeinsam prüfen (vorher):**
    > «/ai-ready-current Prüfe in ACME_AI_READY.LAB RAW_ORDERS (Datum DT) und STG_ORDERS (Datum ORDER_DATE), SLA 1 Tag, Stichtag ACME_CONFIG.AS_OF_DATE, Profil agents. Phase vorher. Nur prüfen, nichts ändern.»
@@ -148,24 +148,30 @@ Die Notebooks in `lab/notebooks/` enthalten dieselben Schritte plus Kontrollzell
    Ergebnis: Scorecard über alle 6 C je Schicht und eine Massnahmenliste **Verbessern** / **Pipeline**. Im Staging ist nur Consumable gelöst.
    Kontrolle: «Wer ist der umsatzstärkste Kunde in den Rohdaten?» → die **Müller Bau AG** steht nur auf Rang 3.
 
-   Hinten nachgekommen? `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('PHASE_1');`
-3. **Verbessern** (ohne neue Tabellen):
+   Teil 1 endet hier: die Massnahmenliste ist der Auftrag für Teil 2.
+
+Hinten nachgekommen? `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('PHASE_1');`
+
+### Teil 2 · Befunde beheben: verbessern, Datenprodukt, Semantic View
+
+1. **Befunde nochmals anschauen:**
+   > «Zeige mir aus AI_READY_RESULTS die offenen Befunde des letzten 6C-Checks (Phase vorher), gruppiert nach Massnahme Verbessern und Pipeline.»
+
+   Verbessern ändert Metadaten und Governance auf den bestehenden Tabellen (Contextual, Compliant). Pipeline braucht ein neues Datenprodukt (Clean, Current, Correlated).
+2. **Verbessern** (ohne neue Tabellen):
    > «Setze die Massnahmen vom Typ Verbessern aus dem letzten 6C-Check um: Beschreibungen für alle Spalten von RAW_ORDERS, RAW_CUSTOMERS, RAW_PRODUCTS, STG_ORDERS, STG_CUSTOMERS, STG_SALES_DAILY; Primärschlüssel auf RAW_CUSTOMERS und RAW_PRODUCTS; Tag PII und Maskierung MASK_PII für EMAIL und PHONE in RAW_CUSTOMERS und STG_CUSTOMERS (Klartext nur für Rolle ACME_PII); Tag DATA_OWNER. Zeige mir das SQL vor dem Ausführen.»
 
    Kontrolle Maskierung: `USE ROLE ACME_ANALYST; USE SECONDARY ROLES NONE; SELECT NAME, EMAIL, PHONE FROM ACME_AI_READY.LAB.RAW_CUSTOMERS WHERE CUST_NO = 17;` → `*** maskiert ***`. Danach zurück auf `USE ROLE ACCOUNTADMIN;`.
 
-Hinten nachgekommen? `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('PHASE_2');`
-
-### Teil 2 · Zweite Pipeline: Datenprodukt und Semantic View
-
-1. **Datenprodukt bauen** (deklarativ, als Dynamic Table auf dem Staging):
+   Hinten nachgekommen? `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('PHASE_2');`
+3. **Datenprodukt bauen** (deklarativ, als Dynamic Table auf dem Staging):
    > «Baue in ACME_AI_READY.LAB die Dynamic Table GOLD_ORDERS (TARGET_LAG 1 Stunde, Warehouse ACME_LAB_WH) aus STG_ORDERS und RAW_ORDERS_DELTA (die verspätete Lieferung der letzten 40 Tage, Datum und Betrag noch als Text), mit Kunden aus STG_CUSTOMERS und Produkten aus RAW_PRODUCTS, eine Zeile pro Bestellung: ORDER_ID, ORDER_DATE (DATE), CUSTOMER_ID (Altnummern über CUSTOMER_ID_MAP), CUSTOMER_NAME, REGION (vereinheitlicht: Nord, Süd, Ost, West), SEGMENT, PRODUCT_ID, PRODUCT_NAME, CATEGORY, QUANTITY, AMOUNT_CHF (NUMBER), IS_RETURNED; ohne Duplikate, ohne fehlende Beträge, ohne negative Mengen, ohne E-Mail und Telefon, mit Spaltenbeschreibungen.»
-2. **Kontrolle:** «Wer ist der umsatzstärkste Kunde in GOLD_ORDERS?» → **Müller Bau AG** (vorher Rang 3).
+4. **Kontrolle:** «Wer ist der umsatzstärkste Kunde in GOLD_ORDERS?» → **Müller Bau AG** (vorher Rang 3).
    Unter *Catalog » ACME_AI_READY » LAB » GOLD_ORDERS* zeigt **Lineage** die Herkunft über beide Pipelines: Rohdaten → Stream und Tasks → Staging → Dynamic Table (Correlated), **Refresh History** die automatische Aktualisierung (Current).
    Vorher/nachher: «/ai-ready-6c Prüfe ACME_AI_READY.LAB, Phase nachher, Tabelle GOLD_ORDERS, und vergleiche mit vorher.»
-3. **Semantic View erstellen:**
+5. **Semantic View erstellen:**
    > «Erstelle die Semantic View SV_ACME_SALES auf ACME_AI_READY.LAB.GOLD_ORDERS mit den Kennzahlen Umsatz, Anzahl Bestellungen und durchschnittlicher Bestellwert, den Dimensionen Bestelldatum, Monat, Kunde, Region, Segment, Produkt und Kategorie, deutschen Synonymen (z. B. Region = Verkaufsgebiet) und drei verifizierten Fragen.»
-4. **Testen:** «Wie hat sich der Umsatz des ACME Turbo X im Verkaufsgebiet Ost entwickelt? Nutze SV_ACME_SALES.» → der Einbruch der letzten Monate ist sichtbar (der laufende Monat ist noch nicht abgeschlossen; sein tiefer Wert ist kein Einbruch).
+6. **Testen:** «Wie hat sich der Umsatz des ACME Turbo X im Verkaufsgebiet Ost entwickelt? Nutze SV_ACME_SALES.» → der Einbruch der letzten Monate ist sichtbar (der laufende Monat ist noch nicht abgeschlossen; sein tiefer Wert ist kein Einbruch).
 
 Hinten nachgekommen? `CALL ACME_AI_READY.LAB.ACME_CHECKPOINT('PHASE_3');` (Gold-Tabelle) bzw. `'PHASE_4'` (Semantic View).
 

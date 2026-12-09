@@ -3,7 +3,7 @@
 Didaktisches Konzept für das eintägige öffentliche Seminar. Durchführungssprache ist **Deutsch**; alle Seminarunterlagen (Folien, Sprechernotizen, Handouts, Konzeptdokumente) sind deutsch. Die Namen der 6 Cs und Snowflake-Produktnamen bleiben englisch.
 
 **Massgebliche Quelle für den Tag:** [HWZ-Seminarseite](https://fh-hwz.ch/de/weiterbildung/seminar/seminar-ai-data-readiness-hwz)  
-**Didaktik:** Jeder Hauptblock beginnt mit Folien / Theorie, gefolgt von einer Demo der Dozierenden. Die Praxisübungen der Teilnehmenden gliedern sich in **drei Labs**: Lab 1 nach Block 1 (6 C prüfen und verbessern), Lab 2 nach Block 2 (Pipeline für Datenprodukt + Semantic View) und Lab 3 nach Block 3 (Agent erstellen, konfigurieren und evaluieren).  
+**Didaktik:** Jeder Hauptblock beginnt mit Folien / Theorie, gefolgt von einer Demo der Dozierenden. Die Praxisübungen der Teilnehmenden gliedern sich in **drei Labs**: Lab 1 nach Block 1 (6 C prüfen, Befunde festhalten), Lab 2 nach Block 2 (Befunde beheben: verbessern, Pipeline für Datenprodukt + Semantic View) und Lab 3 nach Block 3 (Agent erstellen, konfigurieren und evaluieren).  
 **Roter Faden: ACME GmbH** (Folien, Sprechernotizen und Lab). Ein Vertriebsteam fragt den Assistenten: *Warum bricht der Umsatz mit **Turbo X** ein, und wer ist unser umsatzstärkster Kunde?* Drei Rohtabellen: Bestellungen (`RAW_ORDERS` + `RAW_ORDERS_DELTA`), Kunden (`RAW_CUSTOMERS` + `CUSTOMER_ID_MAP`) und Produkte (`RAW_PRODUCTS`).  
 **Geschichten in den Daten:** Turbo X hat seit 90 Tagen ein Qualitätsproblem (Umsatz Ost −30 %, Retourenquote stark erhöht). Müller Bau AG steht vor der Bereinigung auf Rang 3, danach auf Rang 1. Die Datenmängel in den 6 Cs verfälschen genau diese Antworten. Eine Snowflake-Datenbank (`ACME_AI_READY`), ein Schema (`LAB`); kein Cortex Search Service im Hands-on.
 
@@ -43,9 +43,9 @@ Jeder Slot dauert eine Stunde. Kurze Pausen liegen an den Stundenwechseln bzw. i
 
 | Zeit | Block | Format |
 | --- | --- | --- |
-| 09:00–10:00 | **1. Daten bereit für KI** | Eröffnung + Setup-Statuscheck (10 Min.), Folien / Theorie, **Lab 1 – 6 C prüfen und verbessern** |
+| 09:00–10:00 | **1. Daten bereit für KI** | Eröffnung + Setup-Statuscheck (10 Min.), Folien / Theorie, **Lab 1 – 6 C prüfen** |
 | 10:00–11:00 | **2. Moderne Datenplattform in Aktion** | Folien / Theorie + Demo Coding Agent / Pipeline / Semantic View |
-| 11:00–12:00 | **Lab 2 – Pipeline und Semantic View** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
+| 11:00–12:00 | **Lab 2 – Befunde beheben: verbessern, Pipeline, Semantic View** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
 | 12:00–13:00 | Mittag | Aufholen: Checkpoint vor Lab 3 |
 | 13:00–14:00 | **3. Von AI-ready Data zum KI-Agenten** | Folien / Theorie + Demo inkl. Evaluationen |
 | 14:00–15:00 | **Lab 3 – Agent bauen und evaluieren** | 45 Min. Praxisübung + 10 Min. Debrief + 5 Min. Puffer |
@@ -89,11 +89,11 @@ Konzeptionell bleiben. Produkt-UI nur zur Illustration.
 
 **Folienzuordnung:** `slides/HWZ_Seminar_AI_Data_Readiness.pptx`. Pro Block Theorie, dann Trennfolie Demo/Lab. Prüfungen sitzen **auf einer Schicht** und sind nach strukturiert/unstrukturiert getrennt.
 
-**Praxis zu Block 1 (Lab 1 – 6 C prüfen und verbessern):**
+**Praxis zu Block 1 (Lab 1 – 6 C prüfen):**
 - Ausgangslage: Rohdaten `RAW_*` und eine bestehende Pipeline des Data-Engineering-Teams (Stream `STR_RAW_ORDERS`, Task-Graph → Staging `STG_ORDERS`, `STG_CUSTOMERS`, `STG_SALES_DAILY`) inkl. Lineage. Leitfrage: ist «durch eine Pipeline gelaufen» dasselbe wie «AI-ready»?
 - Gemeinsam zwei einzelne Skills auf Rohdaten und Staging ausführen (`/ai-ready-current` auf `RAW_ORDERS` + `STG_ORDERS`, `/ai-ready-compliant` auf `RAW_CUSTOMERS` + `STG_CUSTOMERS`), danach die restlichen Cs mit `/ai-ready-6c` prüfen, **vor der Mittagspause abgeschlossen** → Scorecard je Schicht + Massnahmenliste (**Verbessern** / **Pipeline**). Im Staging ist nur Consumable gelöst.
 - Kontrolle: Müller Bau AG steht in den Rohdaten nur auf Rang 3.
-- Massnahmen vom Typ **Verbessern** per Coding Agent umsetzen (ohne neue Tabellen): Spaltenbeschreibungen, Primärschlüssel, PII-Tag und Maskierung `MASK_PII` für E-Mail/Telefon (als Rolle `ACME_ANALYST` testen). Checkpoint: `ACME_CHECKPOINT('PHASE_1')` / `'PHASE_2'`.
+- Lab 1 endet mit den Befunden, noch ohne Korrekturen: die Massnahmenliste ist der Auftrag für Lab 2. Checkpoint: `ACME_CHECKPOINT('PHASE_1')`.
 
 ---
 
@@ -119,20 +119,21 @@ Kurz halten. Die 6 Cs sind bekannt; in diesem Block geht es darum, «wie eine Pl
 
 ---
 
-## Lab 2 – Pipeline und Semantic View (11:00–12:00)
+## Lab 2 – Befunde beheben: verbessern, Pipeline, Semantic View (11:00–12:00)
 
-Praxis zu Block 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Kein SQL: Der Coding Agent baut eine zweite Pipeline (Datenprodukt) auf dem Staging aus Lab 1 und darauf die Semantic View.
+Praxis zu Block 2. 45 Min. Übung + 10 Min. Debrief + 5 Min. Puffer. Kein SQL: Ausgangspunkt sind die Befunde aus Lab 1. Der Coding Agent setzt die Massnahmen vom Typ Verbessern um, baut eine zweite Pipeline (Datenprodukt) auf dem Staging und darauf die Semantic View.
 
 | Schritt | Min. | Wer baut | Inhalt |
 | --- | --- | --- | --- |
-| 2a Pipeline (Datenprodukt) | 18 | **Coding Agent** | Dynamic Table `GOLD_ORDERS` auf dem Staging (`STG_ORDERS` + `RAW_ORDERS_DELTA`, `STG_CUSTOMERS`) bauen (Duplikate, Nachlieferung, `CUSTOMER_ID_MAP`, vereinheitlichte Regionen, ohne PII) |
-| 2b Kontrolle Datenprodukt | 5 | **Coding Agent** | Kontrolle: Müller Bau AG jetzt Rang 1 (vorher Rang 3); Lineage über beide Pipelines (Rohdaten → Stream/Tasks → Staging → Dynamic Table, Correlated), Refresh History (Current), 6 C vorher/nachher |
-| 2c Semantic View | 15 | **Coding Agent** | `SV_ACME_SALES` auf `GOLD_ORDERS` erstellen: Kennzahlen (Umsatz, Anzahl Bestellungen, durchschnittlicher Bestellwert), Dimensionen, deutsche Synonyme und drei verifizierte Fragen |
-| 2d Testfrage + Lernkontrolle | 7 | **Coding Agent** | Testfrage in natürlicher Sprache über `SV_ACME_SALES` («Umsatz ACME Turbo X im Verkaufsgebiet Ost») |
+| 2a Befunde + Verbessern | 8 | **Coding Agent** | Offene Befunde aus `AI_READY_RESULTS` nach Verbessern / Pipeline gruppieren; Verbessern umsetzen (ohne neue Tabellen): Spaltenbeschreibungen, Primärschlüssel, PII-Tag und Maskierung `MASK_PII` für E-Mail/Telefon (als Rolle `ACME_ANALYST` testen). Checkpoint: `ACME_CHECKPOINT('PHASE_2')` |
+| 2b Pipeline (Datenprodukt) | 15 | **Coding Agent** | Dynamic Table `GOLD_ORDERS` auf dem Staging (`STG_ORDERS` + `RAW_ORDERS_DELTA`, `STG_CUSTOMERS`) bauen (Duplikate, Nachlieferung, `CUSTOMER_ID_MAP`, vereinheitlichte Regionen, ohne PII) |
+| 2c Kontrolle Datenprodukt | 5 | **Coding Agent** | Kontrolle: Müller Bau AG jetzt Rang 1 (vorher Rang 3); Lineage über beide Pipelines (Rohdaten → Stream/Tasks → Staging → Dynamic Table, Correlated), Refresh History (Current), 6 C vorher/nachher |
+| 2d Semantic View | 12 | **Coding Agent** | `SV_ACME_SALES` auf `GOLD_ORDERS` erstellen: Kennzahlen (Umsatz, Anzahl Bestellungen, durchschnittlicher Bestellwert), Dimensionen, deutsche Synonyme und drei verifizierte Fragen |
+| 2e Testfrage + Lernkontrolle | 5 | **Coding Agent** | Testfrage in natürlicher Sprache über `SV_ACME_SALES` («Umsatz ACME Turbo X im Verkaufsgebiet Ost») |
 
-**Debrief (10 Min.):** Die bestehende Task-Pipeline löste nur Consumable; das Datenprodukt löst Clean, Current und Correlated; die Semantic View liefert Contextual.
+**Debrief (10 Min.):** Die bestehende Task-Pipeline löste nur Consumable; Verbessern löst Compliant und den Metadaten-Teil von Contextual auf den bestehenden Tabellen; das Datenprodukt löst Clean, Current und Correlated; die Semantic View liefert Contextual.
 
-**Lernkontrolle:** Die Teilnehmenden haben auf dem Staging der bestehenden Pipeline ein Datenprodukt (`GOLD_ORDERS`) und darauf eine Semantic View (`SV_ACME_SALES`) gebaut, können die Lineage lesen und können die zwei Snowflake-Hebel benennen (Consumption-ready Table + Semantic View).
+**Lernkontrolle:** Die Teilnehmenden haben die Befunde aus Lab 1 nach Verbessern / Pipeline zugeordnet, die Massnahmen vom Typ Verbessern umgesetzt, auf dem Staging der bestehenden Pipeline ein Datenprodukt (`GOLD_ORDERS`) und darauf eine Semantic View (`SV_ACME_SALES`) gebaut, können die Lineage lesen und können die zwei Snowflake-Hebel benennen (Consumption-ready Table + Semantic View).
 
 **Mittag (12:00–13:00):** Wer nicht fertig wurde, führt den Checkpoint vor Lab 3 aus (`ACME_CHECKPOINT('VOR_LAB3')` – Gold-Tabelle und Semantic View bereit).
 
